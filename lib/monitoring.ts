@@ -132,6 +132,7 @@ export async function reportServerError(
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          redirect: "error",
           signal: AbortSignal.timeout(2000),
         })
       }

@@ -284,11 +284,22 @@ export async function resendTeamInvite(memberId: string) {
   try {
     const member = await db.user.findFirst({
       where: { id: memberId, agencyId: auth.agencyId },
-      select: { id: true, email: true, role: true },
+      select: { id: true, email: true, role: true, passwordHash: true },
     })
 
     if (!member || !member.email) {
       return { success: false, error: "Team member or email address not found." }
+    }
+
+    if (member.role === "Agency Owner") {
+      return { success: false, error: "Cannot resend invite for the Agency Owner." }
+    }
+
+    if (member.passwordHash) {
+      return {
+        success: false,
+        error: "This team member has already activated their account. Ask them to use Forgot Password if needed.",
+      }
     }
 
     const { emailSent, inviteUrl } = await issueTeamInviteTokenAndEmail({

@@ -19,7 +19,8 @@ export const saveEmailTemplate = withAgency(
         status: "template",
       },
     })
-  }
+  },
+  { role: "member" }
 )
 
 export const getEmailTemplates = withAgency(async ({ db }) => {
@@ -31,6 +32,13 @@ export const getEmailTemplates = withAgency(async ({ db }) => {
 
 export const deleteEmailTemplate = withAgency(
   async ({ db }, campaignId: string) => {
-    return db.campaign.deleteMany({ where: { id: campaignId } })
-  }
+    const deleted = await db.campaign.deleteMany({
+      where: { id: campaignId, status: "template" },
+    })
+    if (deleted.count === 0) {
+      throw new Error("Email template not found")
+    }
+    return deleted
+  },
+  { role: "admin" }
 )

@@ -34,7 +34,13 @@ export async function POST(req: Request) {
       accountSid = (formData.get("AccountSid") as string) || ""
     } else {
       const auth = await requireTenantAuth("user")
-      const apiKeyAuth = auth.authorized ? null : await verifyApiKeyForAgency(req.headers.get("authorization"))
+      const apiKeyAuth = auth.authorized
+        ? null
+        : await verifyApiKeyForAgency(req.headers.get("authorization"), [
+            "messages:write",
+            "telephony:write",
+            "webhooks:write",
+          ])
       const sharedSecret = process.env.TWILIO_WEBHOOK_SECRET || process.env.OMNICHANNEL_WEBHOOK_SECRET
       const sharedSecretValid = !auth.authorized && !apiKeyAuth
         ? verifySharedSecret(req.headers.get("x-webhook-secret"), sharedSecret)

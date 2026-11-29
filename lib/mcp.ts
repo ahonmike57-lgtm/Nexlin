@@ -1,7 +1,7 @@
 import "server-only"
 import { db } from "./db"
 import { decryptConfig } from "./encryption"
-import { assertSafeOutboundUrl } from "./ssrf"
+import { safeOutboundFetch } from "./ssrf-dns"
 
 // Interfaces for standard MCP server responses
 export interface McpTool {
@@ -19,18 +19,18 @@ export interface McpToolResult {
 const VALID_TOOL_NAME = /^[a-zA-Z0-9_.-]{1,128}$/
 
 /**
- * Fetches available tools from an external MCP server owned by `agencyId`.
+ * Fetches available tools from an active external MCP server owned by `agencyId`.
  */
 export async function listMcpTools(connectionId: string, agencyId: string): Promise<McpTool[]> {
   if (!agencyId) throw new Error("Agency ID is required")
 
   const connection = await db.mcpConnection.findFirst({
-    where: { id: connectionId, agencyId },
+    where: { id: connectionId, agencyId, isActive: true },
   })
 
   if (!connection) throw new Error("MCP Connection not found")
 
-  const baseUrl = assertSafeOutboundUrl(connection.serverUrl).toString().replace(/\/+$/, "")
+  const baseUrl = connection.serverUrl.trim().replace(/\/+$/, "")
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -44,7 +44,7 @@ export async function listMcpTools(connectionId: string, agencyId: string): Prom
     headers["Authorization"] = `Bearer ${token}`
   }
 
-  const response = await fetch(`${baseUrl}/tools`, {
+  const response = await safeOutboundFetch(`${baseUrl}/tools`, {
     method: "GET",
     headers,
     signal: AbortSignal.timeout(10000),
@@ -59,7 +59,7 @@ export async function listMcpTools(connectionId: string, agencyId: string): Prom
 }
 
 /**
- * Invokes a specific tool on an external MCP server owned by `agencyId`.
+ * Invokes a specific tool on an active external MCP server owned by `agencyId`.
  */
 export async function callMcpTool(
   connectionId: string,
@@ -73,12 +73,12 @@ export async function callMcpTool(
   }
 
   const connection = await db.mcpConnection.findFirst({
-    where: { id: connectionId, agencyId },
+    where: { id: connectionId, agencyId, isActive: true },
   })
 
   if (!connection) throw new Error("MCP Connection not found")
 
-  const baseUrl = assertSafeOutboundUrl(connection.serverUrl).toString().replace(/\/+$/, "")
+  const baseUrl = connection.serverUrl.trim().replace(/\/+$/, "")
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -92,7 +92,7 @@ export async function callMcpTool(
     headers["Authorization"] = `Bearer ${token}`
   }
 
-  const response = await fetch(`${baseUrl}/invoke/${encodeURIComponent(toolName)}`, {
+  const response = await safeOutboundFetch(`${baseUrl}/invoke/${encodeURIComponent(toolName)}`, {
     method: "POST",
     headers,
     body: JSON.stringify({ args }),

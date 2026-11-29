@@ -16,6 +16,7 @@ const { dbMock } = vi.hoisted(() => ({
   },
 }))
 
+vi.mock("server-only", () => ({}))
 vi.mock("@/lib/db", () => ({
   db: dbMock,
 }))
@@ -112,7 +113,7 @@ describe("lib/webhooks", () => {
     })
   })
 
-  it("resolves active API keys by SHA-256 hash and rejects expired keys", async () => {
+  it("resolves active API keys by SHA-256 hash, enforces scopes, and rejects expired keys", async () => {
     const rawKey = "nx_live_testsecret12345"
     const expectedHash = crypto.createHash("sha256").update(rawKey).digest("hex")
 
@@ -120,20 +121,37 @@ describe("lib/webhooks", () => {
       id: "key_1",
       agencyId: "agency_abc",
       expiresAt: null,
+      scopes: "contacts:read,workflows:write",
     })
     dbMock.apiKey.update.mockResolvedValueOnce({})
 
-    const verified = await verifyApiKeyForAgency(`Bearer ${rawKey}`)
-    expect(verified).toEqual({ agencyId: "agency_abc", apiKeyId: "key_1" })
+    const verified = await verifyApiKeyForAgency(`Bearer ${rawKey}`, ["workflows:write"])
+    expect(verified).toEqual({
+      agencyId: "agency_abc",
+      apiKeyId: "key_1",
+      scopes: ["contacts:read", "workflows:write"],
+    })
     expect(dbMock.apiKey.findFirst).toHaveBeenCalledWith({
       where: { keyHash: expectedHash, status: "active" },
-      select: { id: true, agencyId: true, expiresAt: true },
+      select: { id: true, agencyId: true, expiresAt: true, scopes: true },
     })
+
+    // Read-only key must be rejected when a write scope is required
+    dbMock.apiKey.findFirst.mockResolvedValueOnce({
+      id: "key_ro",
+      agencyId: "agency_abc",
+      expiresAt: null,
+      scopes: "contacts:read,workflows:read",
+    })
+    expect(
+      await verifyApiKeyForAgency(`Bearer ${rawKey}`, ["workflows:write"])
+    ).toBeNull()
 
     dbMock.apiKey.findFirst.mockResolvedValueOnce({
       id: "key_2",
       agencyId: "agency_abc",
       expiresAt: new Date(Date.now() - 60_000),
+      scopes: "*",
     })
     expect(await verifyApiKeyForAgency(`Bearer ${rawKey}`)).toBeNull()
   })

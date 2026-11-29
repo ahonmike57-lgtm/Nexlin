@@ -45,33 +45,66 @@ export function tenantDb(agencyId: string) {
           }
 
           const isSoftDelete = SOFT_DELETE_MODELS.has(model)
-          const softDeleteFilter = isSoftDelete && args.where?.deletedAt === undefined ? { deletedAt: null } : {}
+          const softDeleteFilter = isSoftDelete && args?.where?.deletedAt === undefined ? { deletedAt: null } : {}
 
           if (FILTERABLE.has(operation)) {
-            return query({
+            const nextArgs: any = {
               ...args,
               where: {
-                ...(args.where ?? {}),
+                ...(args?.where ?? {}),
                 agencyId,
-                ...softDeleteFilter
-              }
-            })
+                ...softDeleteFilter,
+              },
+            }
+            if (operation === "updateMany" && args?.data && typeof args.data === "object") {
+              const cleanData = { ...args.data }
+              delete cleanData.agencyId
+              nextArgs.data = cleanData
+            }
+            return query(nextArgs)
           }
 
           if (operation === "create") {
-            return query({ ...args, data: { ...(args.data ?? {}), agencyId } })
+            return query({ ...args, data: { ...(args?.data ?? {}), agencyId } })
           }
 
-          if (operation === "createMany") {
-            const data = Array.isArray(args.data) ? args.data : [args.data]
+          if (operation === "createMany" || operation === "createManyAndReturn") {
+            const data = Array.isArray(args?.data) ? args.data : [args?.data]
             return query({ ...args, data: data.map((d: any) => ({ ...d, agencyId })) })
           }
 
           if (UNIQUE_READS.has(operation)) {
-            // Fetch, then confirm ownership and non-deleted status
-            const result = await query(args)
-            if (result && result.agencyId !== agencyId) return null
-            if (result && isSoftDelete && result.deletedAt && args.where?.deletedAt === undefined) return null
+            const hadExplicitSelect = Boolean(args?.select && typeof args.select === "object")
+            const addedAgencyId = hadExplicitSelect && !args.select.agencyId
+            const addedDeletedAt = hadExplicitSelect && isSoftDelete && !args.select.deletedAt
+            const nextArgs = hadExplicitSelect
+              ? {
+                  ...args,
+                  select: {
+                    ...args.select,
+                    ...(addedAgencyId ? { agencyId: true } : {}),
+                    ...(addedDeletedAt ? { deletedAt: true } : {}),
+                  },
+                }
+              : args
+
+            const result = await query(nextArgs)
+            const hiddenByTenant = Boolean(result && result.agencyId !== agencyId)
+            const hiddenBySoftDelete = Boolean(
+              result && isSoftDelete && result.deletedAt && args?.where?.deletedAt === undefined
+            )
+
+            if (!result || hiddenByTenant || hiddenBySoftDelete) {
+              if (operation === "findUniqueOrThrow") {
+                throw new Error("Record not found")
+              }
+              return null
+            }
+
+            if (hadExplicitSelect && result && typeof result === "object") {
+              if (addedAgencyId) delete result.agencyId
+              if (addedDeletedAt) delete result.deletedAt
+            }
             return result
           }
 
@@ -83,10 +116,20 @@ export function tenantDb(agencyId: string) {
           }
 
           if (operation === "upsert") {
+            const cleanUpdate =
+              args?.update && typeof args.update === "object" ? { ...args.update } : args?.update
+            if (cleanUpdate && typeof cleanUpdate === "object") {
+              delete cleanUpdate.agencyId
+            }
             return query({
               ...args,
-              create: { ...(args.create ?? {}), agencyId },
-              update: args.update,
+              where: {
+                ...(args?.where ?? {}),
+                agencyId,
+                ...softDeleteFilter,
+              },
+              create: { ...(args?.create ?? {}), agencyId },
+              update: cleanUpdate,
             })
           }
 
@@ -104,6 +147,7 @@ export interface TenantContext {
   userId: string
   userRole: string
   isTenantAdmin: boolean
+  isReadOnly: boolean
   isImpersonating: boolean
 }
 
@@ -140,6 +184,7 @@ export function withAgency<TArgs extends any[], TResult>(
           userId: auth.userId,
           userRole: auth.userRole,
           isTenantAdmin: auth.isTenantAdmin,
+          isReadOnly: auth.isReadOnly,
           isImpersonating: auth.isImpersonating,
         },
         ...args
@@ -149,7 +194,10 @@ export function withAgency<TArgs extends any[], TResult>(
       // Log internally; mask sensitive database/Prisma errors
       console.error("Action error:", error)
       const msg = error?.message || ""
-      const isSensitive = msg.toLowerCase().includes("prisma") || msg.toLowerCase().includes("database") || msg.toLowerCase().includes("sql")
+      const isSensitive =
+        msg.toLowerCase().includes("prisma") ||
+        msg.toLowerCase().includes("database") ||
+        msg.toLowerCase().includes("sql")
       return { success: false, error: isSensitive || !msg ? "Request failed" : msg }
     }
   }

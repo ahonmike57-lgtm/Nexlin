@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db"
 import { requireTenantAuth } from "@/lib/permissions"
-import { assertSafeOutboundUrl } from "@/lib/ssrf"
+import { assertSafeOutboundUrlWithDns, safeOutboundFetch } from "@/lib/ssrf-dns"
 
 function sanitizePayload(raw: string): string {
   try {
@@ -70,7 +70,7 @@ export async function retryWebhookDelivery(deliveryId: string) {
 
     let safeUrl: URL
     try {
-      safeUrl = assertSafeOutboundUrl(delivery.url)
+      safeUrl = await assertSafeOutboundUrlWithDns(delivery.url)
     } catch (err: any) {
       return { success: false, error: err?.message || "Blocked unsafe webhook URL" }
     }
@@ -81,7 +81,7 @@ export async function retryWebhookDelivery(deliveryId: string) {
     let success = true
 
     try {
-      const res = await fetch(safeUrl.toString(), {
+      const res = await safeOutboundFetch(safeUrl.toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: delivery.payload,

@@ -593,8 +593,8 @@ export async function submitLiveFunnelForm(subdomain: string, formData: any) {
     if (!funnel) return { success: false, error: "Funnel not found" }
 
     const status = (funnel.status || "").toLowerCase()
-    if (status === "archived" || status === "disabled") {
-      return { success: false, error: "This funnel is no longer accepting submissions" }
+    if (status !== "published" && status !== "active") {
+      return { success: false, error: "This funnel is not accepting submissions" }
     }
 
     const rawEmail =
@@ -669,7 +669,7 @@ export async function submitLiveFunnelForm(subdomain: string, formData: any) {
 
     return {
       success: true,
-      data: contact,
+      data: { submitted: true },
       message: "Thank you! Your submission has been received.",
     }
   } catch (error) {

@@ -13,7 +13,7 @@ export async function POST(
     const tenantAuth = await requireTenantAuth("admin")
     const isAuthorizedTenantAdmin = tenantAuth.authorized && tenantAuth.agencyId === tenantId
 
-    let actorId = tenantAuth.authorized ? tenantAuth.userId : null
+    let actorId: string | null = isAuthorizedTenantAdmin ? tenantAuth.userId : null
     if (!isAuthorizedTenantAdmin) {
       const platformAuth = await requirePlatformAuth(["owner", "developer"])
       if (platformAuth.authorized) {

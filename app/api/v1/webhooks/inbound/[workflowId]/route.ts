@@ -27,8 +27,8 @@ export async function POST(
   }
 
   try {
-    const workflow = await db.workflow.findUnique({
-      where: { id: workflowId },
+    const workflow = await db.workflow.findFirst({
+      where: { id: workflowId, deletedAt: null },
       include: { agency: true, triggers: true }
     })
 
@@ -42,9 +42,13 @@ export async function POST(
 
     const authHeader = req.headers.get("authorization")
     if (authHeader) {
-      const verified = await verifyApiKeyForAgency(authHeader)
+      const verified = await verifyApiKeyForAgency(authHeader, [
+        "workflows:write",
+        "workflows:execute",
+        "webhooks:write",
+      ])
       if (!verified) {
-        return NextResponse.json({ error: "Invalid API key" }, { status: 401 })
+        return NextResponse.json({ error: "Invalid or insufficiently scoped API key" }, { status: 401 })
       }
       if (verified.agencyId !== workflow.agencyId) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 })
@@ -63,15 +67,20 @@ export async function POST(
         } catch {}
       }
 
+      const providedSecret = req.headers.get("x-webhook-secret")
       if (triggerSecret) {
-        const providedSecret = req.headers.get("x-webhook-secret") || req.nextUrl.searchParams.get("secret")
         if (!verifySharedSecret(providedSecret, triggerSecret)) {
           return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 })
         }
       } else if (process.env.INBOUND_WEBHOOK_SECRET) {
-        if (!verifySharedSecret(req.headers.get("x-webhook-secret"), process.env.INBOUND_WEBHOOK_SECRET)) {
+        if (!verifySharedSecret(providedSecret, process.env.INBOUND_WEBHOOK_SECRET)) {
           return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 })
         }
+      } else {
+        return NextResponse.json(
+          { error: "Webhook authentication required. Provide a Bearer API key or configure a trigger webhook secret." },
+          { status: 401 }
+        )
       }
     }
 
@@ -97,7 +106,7 @@ export async function POST(
       const cleanEmail = email ? email.trim().toLowerCase() : undefined
       const whereCondition = cleanEmail ? { agencyId, email: cleanEmail } : { agencyId, phone: phone?.trim() }
 
-      contact = await db.contact.findFirst({ where: whereCondition })
+      contact = await db.contact.findFirst({ where: { ...whereCondition, deletedAt: null } })
 
       if (!contact) {
         contact = await db.contact.create({

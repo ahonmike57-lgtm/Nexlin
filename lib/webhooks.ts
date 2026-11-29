@@ -1,7 +1,7 @@
 import crypto from "crypto"
 import twilio from "twilio"
 import { db } from "@/lib/db"
-import { assertSafeOutboundUrl } from "@/lib/ssrf"
+import { safeOutboundFetch } from "@/lib/ssrf-dns"
 
 /**
  * Constant-time comparison of two shared secrets.
@@ -19,12 +19,25 @@ export function verifySharedSecret(
   return crypto.timingSafeEqual(a, b)
 }
 
+function hasRequiredScopes(grantedRaw: string | null | undefined, requiredScopes?: string[]): boolean {
+  if (!requiredScopes || requiredScopes.length === 0) return true
+  const granted = new Set(
+    (grantedRaw || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  )
+  if (granted.has("*") || granted.has("admin")) return true
+  return requiredScopes.some((scope) => granted.has(scope.toLowerCase()))
+}
+
 /**
- * Verify Bearer API Key and resolve its owning agency.
+ * Verify Bearer API Key, enforce optional scope requirements, and resolve its owning agency.
  */
 export async function verifyApiKeyForAgency(
-  authHeader: string | null
-): Promise<{ agencyId: string; apiKeyId: string } | null> {
+  authHeader: string | null,
+  requiredScopes?: string[]
+): Promise<{ agencyId: string; apiKeyId: string; scopes: string[] } | null> {
   const match = authHeader?.match(/^Bearer\s+(.+)$/i)
   const token = match?.[1]?.trim()
   if (!token) return null
@@ -32,11 +45,12 @@ export async function verifyApiKeyForAgency(
   const keyHash = crypto.createHash("sha256").update(token).digest("hex")
   const apiKey = await db.apiKey.findFirst({
     where: { keyHash, status: "active" },
-    select: { id: true, agencyId: true, expiresAt: true },
+    select: { id: true, agencyId: true, expiresAt: true, scopes: true },
   })
 
   if (!apiKey) return null
   if (apiKey.expiresAt && apiKey.expiresAt < new Date()) return null
+  if (!hasRequiredScopes(apiKey.scopes, requiredScopes)) return null
 
   db.apiKey
     .update({
@@ -45,7 +59,12 @@ export async function verifyApiKeyForAgency(
     })
     .catch(() => {})
 
-  return { agencyId: apiKey.agencyId, apiKeyId: apiKey.id }
+  const scopes = (apiKey.scopes || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+  return { agencyId: apiKey.agencyId, apiKeyId: apiKey.id, scopes }
 }
 
 /**
@@ -162,8 +181,8 @@ export async function logWebhookDelivery(data: {
         payload: typeof data.payload === "string" ? data.payload : JSON.stringify(data.payload),
         responseStatus: data.statusCode,
         responseBody: data.error || "OK",
-        success: data.statusCode >= 200 && data.statusCode < 300
-      }
+        success: data.statusCode >= 200 && data.statusCode < 300,
+      },
     })
     return delivery
   } catch (err) {
@@ -173,7 +192,7 @@ export async function logWebhookDelivery(data: {
 }
 
 /**
- * Dispatch outbound agency webhooks with SSRF protection, timeouts, and delivery audit logging.
+ * Dispatch outbound agency webhooks with SSRF/DNS protection, redirect blocking, timeouts, and delivery audit logging.
  */
 export async function dispatchWebhooksInternal(agencyId: string, event: string, payload: any) {
   try {
@@ -192,8 +211,7 @@ export async function dispatchWebhooksInternal(agencyId: string, event: string, 
       }
 
       try {
-        const safeUrl = assertSafeOutboundUrl(webhook.url)
-        const res = await fetch(safeUrl.toString(), {
+        const res = await safeOutboundFetch(webhook.url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(bodyPayload),
@@ -202,7 +220,7 @@ export async function dispatchWebhooksInternal(agencyId: string, event: string, 
 
         await logWebhookDelivery({
           webhookId: webhook.id,
-          url: safeUrl.toString(),
+          url: webhook.url,
           event,
           payload: bodyPayload,
           statusCode: res.status,

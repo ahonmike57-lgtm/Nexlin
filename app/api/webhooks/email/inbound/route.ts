@@ -7,7 +7,11 @@ export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization")
     const bearerToken = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || null
-    const verifiedKey = await verifyApiKeyForAgency(authHeader)
+    const verifiedKey = await verifyApiKeyForAgency(authHeader, [
+      "messages:write",
+      "contacts:write",
+      "webhooks:write",
+    ])
     const emailWebhookSecret = process.env.EMAIL_WEBHOOK_SECRET?.trim()
     const sharedSecretOk = !verifiedKey
       ? verifySharedSecret(req.headers.get("x-webhook-secret") || bearerToken, emailWebhookSecret)

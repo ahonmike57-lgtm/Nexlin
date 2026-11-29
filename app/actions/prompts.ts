@@ -22,7 +22,8 @@ export const savePromptTemplate = withAgency(
         isPublic: false,
       },
     })
-  }
+  },
+  { role: "member" }
 )
 
 export const listSavedPrompts = withAgency(async ({ db }) => {
@@ -41,6 +42,28 @@ export const listSavedPrompts = withAgency(async ({ db }) => {
 
 export const deletePromptTemplate = withAgency(
   async ({ db }, snapshotId: string) => {
-    return db.snapshot.deleteMany({ where: { id: snapshotId } })
-  }
+    const candidate = await db.snapshot.findFirst({
+      where: { id: snapshotId },
+      select: { id: true, description: true },
+    })
+
+    if (!candidate) {
+      throw new Error("Prompt template not found")
+    }
+
+    let isPromptTemplate = false
+    try {
+      const meta = JSON.parse(candidate.description ?? "{}")
+      isPromptTemplate = meta?.type === "vibecode_prompt"
+    } catch {
+      isPromptTemplate = false
+    }
+
+    if (!isPromptTemplate) {
+      throw new Error("Prompt template not found")
+    }
+
+    return db.snapshot.deleteMany({ where: { id: candidate.id } })
+  },
+  { role: "member" }
 )

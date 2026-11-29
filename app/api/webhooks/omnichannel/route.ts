@@ -22,7 +22,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const verifiedKey = await verifyApiKeyForAgency(req.headers.get("authorization"))
+    const verifiedKey = await verifyApiKeyForAgency(req.headers.get("authorization"), [
+      "messages:write",
+      "contacts:write",
+      "webhooks:write",
+    ])
     const sharedSecretValid = !verifiedKey
       ? verifySharedSecret(req.headers.get("x-webhook-secret"), process.env.OMNICHANNEL_WEBHOOK_SECRET)
       : false

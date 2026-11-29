@@ -4,15 +4,18 @@ import { db } from "@/lib/db"
 
 export async function POST(req: Request) {
   const body = await req.text()
-  const sig = req.headers.get("x-paystack-signature")
+  const sig = req.headers.get("x-paystack-signature")?.trim() || ""
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim()
 
-  if (!process.env.PAYSTACK_SECRET_KEY) {
-    return new NextResponse("Missing PAYSTACK_SECRET_KEY", { status: 400 })
+  if (!paystackSecret) {
+    return new NextResponse("Paystack webhook verification not configured", { status: 503 })
   }
 
-  // Verify Paystack Signature
-  const hash = crypto.createHmac("sha512", process.env.PAYSTACK_SECRET_KEY).update(body).digest("hex")
-  if (hash !== sig) {
+  // Constant-time Paystack HMAC-SHA512 signature verification
+  const expectedHash = crypto.createHmac("sha512", paystackSecret).update(body).digest("hex")
+  const sigBuf = Buffer.from(sig, "utf8")
+  const expectedBuf = Buffer.from(expectedHash, "utf8")
+  if (!sig || sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
     return new NextResponse("Invalid Signature", { status: 401 })
   }
 

@@ -3,7 +3,7 @@ import { inngest } from "@/lib/inngest/client"
 import { deliverMessage } from "@/lib/messaging"
 import { interpolateMergeTags, type MergeTagContext } from "@/lib/merge-tags"
 import { pusherServer } from "@/lib/pusher"
-import { assertSafeOutboundUrl } from "@/lib/ssrf"
+import { assertSafeOutboundUrlWithDns, safeOutboundFetch } from "@/lib/ssrf-dns"
 import { logWebhookDelivery } from "@/lib/webhooks"
 
 export async function runSingleWorkflowAction(
@@ -206,8 +206,8 @@ export async function runSingleWorkflowAction(
     }
 
     try {
-      const safeUrl = assertSafeOutboundUrl(String(config.webhookUrl))
-      const res = await fetch(safeUrl.toString(), {
+      const safeUrl = await assertSafeOutboundUrlWithDns(String(config.webhookUrl))
+      const res = await safeOutboundFetch(safeUrl.toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

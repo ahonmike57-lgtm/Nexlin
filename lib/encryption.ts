@@ -1,6 +1,7 @@
 import crypto from "crypto"
 
 const IV_LENGTH = 16
+const GCM_AUTH_TAG_LENGTH = 16
 let warnedMissingEncryptionKey = false
 
 function getKeyBuffer(): Buffer {
@@ -26,8 +27,10 @@ function getKeyBuffer(): Buffer {
 export function encryptConfig(text: string): string {
   const keyBuffer = getKeyBuffer()
   const iv = crypto.randomBytes(IV_LENGTH)
-  const cipher = crypto.createCipheriv("aes-256-gcm", keyBuffer, iv)
-  
+  const cipher = crypto.createCipheriv("aes-256-gcm", keyBuffer, iv, {
+    authTagLength: GCM_AUTH_TAG_LENGTH,
+  })
+
   let encrypted = cipher.update(text)
   encrypted = Buffer.concat([encrypted, cipher.final()])
   const authTag = cipher.getAuthTag()
@@ -45,7 +48,13 @@ export function decryptConfig(text: string): string {
     const authTag = Buffer.from(textParts[1], "hex")
     const encryptedText = Buffer.from(textParts[2], "hex")
 
-    const decipher = crypto.createDecipheriv("aes-256-gcm", keyBuffer, iv)
+    if (authTag.length !== GCM_AUTH_TAG_LENGTH) {
+      return ""
+    }
+
+    const decipher = crypto.createDecipheriv("aes-256-gcm", keyBuffer, iv, {
+      authTagLength: GCM_AUTH_TAG_LENGTH,
+    })
     decipher.setAuthTag(authTag)
 
     let decrypted = decipher.update(encryptedText)

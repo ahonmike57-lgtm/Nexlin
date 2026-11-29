@@ -25,12 +25,13 @@ export const getWorkflows = withAgency(async ({ db }) => {
 export const createWorkflow = withAgency(
   async ({ db, agencyId }, name: string) => {
     const subAgencyId = await getActiveSubAccountId()
+    const cleanName = typeof name === "string" && name.trim() ? name.trim() : "Untitled Workflow"
 
     const workflow = await db.workflow.create({
       data: {
         agencyId,
         subAgencyId,
-        name,
+        name: cleanName,
         status: "draft",
         triggers: {
           create: [{ type: "contact_created" }]
@@ -43,7 +44,8 @@ export const createWorkflow = withAgency(
 
     revalidatePath("/automations")
     return workflow
-  }
+  },
+  { role: "member" }
 )
 
 export const getWorkflow = withAgency(
@@ -76,7 +78,8 @@ export const addWorkflowTrigger = withAgency(
     })
     revalidatePath(`/automations/${workflowId}`)
     return trigger
-  }
+  },
+  { role: "admin" }
 )
 
 export const addWorkflowAction = withAgency(
@@ -87,7 +90,8 @@ export const addWorkflowAction = withAgency(
     })
     revalidatePath(`/automations/${workflowId}`)
     return action
-  }
+  },
+  { role: "admin" }
 )
 
 export const deleteWorkflowTrigger = withAgency(
@@ -96,7 +100,8 @@ export const deleteWorkflowTrigger = withAgency(
     await db.workflowTrigger.deleteMany({ where: { id, workflowId } })
     revalidatePath(`/automations/${workflowId}`)
     return { id }
-  }
+  },
+  { role: "admin" }
 )
 
 export const deleteWorkflowAction = withAgency(
@@ -105,7 +110,8 @@ export const deleteWorkflowAction = withAgency(
     await db.workflowAction.deleteMany({ where: { id, workflowId } })
     revalidatePath(`/automations/${workflowId}`)
     return { id }
-  }
+  },
+  { role: "admin" }
 )
 
 export const updateWorkflowStatus = withAgency(
@@ -125,10 +131,13 @@ export const updateWorkflowStatus = withAgency(
 )
 
 export const updateWorkflow = withAgency(
-  async ({ db }, id: string, data: { name?: string; description?: string }) => {
+  async ({ db }, id: string, data: { name?: string }) => {
+    const cleanName = typeof data?.name === "string" ? data.name.trim() : ""
+    if (!cleanName) throw new Error("Workflow name is required")
+
     const workflow = await db.workflow.updateMany({
       where: { id },
-      data,
+      data: { name: cleanName },
     })
 
     if (workflow.count === 0) throw new Error("Workflow not found")

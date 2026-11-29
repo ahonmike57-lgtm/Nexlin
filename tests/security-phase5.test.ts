@@ -49,6 +49,10 @@ const { dbMock, scopedDbMock, requireTenantAuthMock, deliverMessageMock } = vi.h
 })
 
 vi.mock("server-only", () => ({}))
+vi.mock("dns/promises", () => {
+  const lookup = vi.fn(async () => [{ address: "93.184.216.34", family: 4 }])
+  return { default: { lookup }, lookup }
+})
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/db", () => ({ db: dbMock }))
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn(async () => null) }))

@@ -30,7 +30,7 @@ function isPrivateOrLocalIpv4(host: string): boolean {
 }
 
 function isPrivateOrLocalIpv6(host: string): boolean {
-  const normalized = host.toLowerCase().split("%")[0]
+  const normalized = host.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0]
   if (
     normalized === "::1" ||
     normalized === "::" ||
@@ -40,17 +40,43 @@ function isPrivateOrLocalIpv6(host: string): boolean {
     return true
   }
 
-  // IPv4-mapped IPv6 (e.g. ::ffff:7f00:1 or ::ffff:127.0.0.1)
-  if (normalized.startsWith("::ffff:") || normalized.startsWith("0:0:0:0:0:ffff:")) {
+  // IPv4-mapped / SIIT / IPv4-compatible IPv6
+  if (
+    normalized.startsWith("::ffff:") ||
+    normalized.startsWith("0:0:0:0:0:ffff:") ||
+    normalized.startsWith("0::ffff:") ||
+    normalized.startsWith("::127.") ||
+    normalized.startsWith("::10.") ||
+    normalized.startsWith("::169.254.") ||
+    normalized.startsWith("::192.168.")
+  ) {
     return true
   }
 
-  // Unique local addresses (fc00::/7) and link-local (fe80::/10)
-  if (/^(fc|fd)[0-9a-f]{2}:/.test(normalized) || /^fe[89ab][0-9a-f]:/.test(normalized)) {
+  // Unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8),
+  // NAT64 (64:ff9b::/96), 6to4 (2002::/16), Teredo (2001:0::/32 / 2001::/32)
+  if (
+    /^(fc|fd)[0-9a-f]{2}:/.test(normalized) ||
+    /^fe[89ab][0-9a-f]:/.test(normalized) ||
+    /^ff[0-9a-f]{2}:/.test(normalized) ||
+    normalized.startsWith("64:ff9b:") ||
+    normalized.startsWith("2002:") ||
+    normalized.startsWith("2001:0:") ||
+    normalized.startsWith("2001::")
+  ) {
     return true
   }
 
   return false
+}
+
+export function isBlockedIpAddress(ip: string): boolean {
+  const normalized = ip.trim().toLowerCase().replace(/^\[|\]$/g, "")
+  if (!normalized) return true
+  if (normalized.includes(":")) {
+    return isPrivateOrLocalIpv6(normalized)
+  }
+  return isPrivateOrLocalIpv4(normalized)
 }
 
 /**
@@ -76,11 +102,12 @@ export function assertSafeOutboundUrl(rawUrl: string): URL {
 
   if (
     host === "localhost" ||
+    host === "metadata" ||
+    host === "metadata.google.internal" ||
     host.endsWith(".localhost") ||
     host.endsWith(".local") ||
     host.endsWith(".internal") ||
-    host.endsWith(".home.arpa") ||
-    host === "metadata.google.internal"
+    host.endsWith(".home.arpa")
   ) {
     throw new Error("Unsafe outbound URL blocked: internal or local hostname not permitted")
   }
@@ -90,7 +117,7 @@ export function assertSafeOutboundUrl(rawUrl: string): URL {
     throw new Error("Unsafe outbound URL blocked: numeric/hex IP address not permitted")
   }
 
-  if (isPrivateOrLocalIpv4(host) || (host.includes(":") && isPrivateOrLocalIpv6(host))) {
+  if (isBlockedIpAddress(host)) {
     throw new Error("Unsafe outbound URL blocked: private or loopback IP range not permitted")
   }
 

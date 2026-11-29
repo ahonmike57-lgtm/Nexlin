@@ -53,10 +53,23 @@ export async function setActiveSubAccount(subAgencyId: string | null) {
   }
 }
 
-export async function getActiveSubAccountId() {
+export async function getActiveSubAccountId(expectedAgencyId?: string) {
   const cookieStore = await cookies()
-  const activeId = cookieStore.get("activeSubAccountId")
-  return activeId?.value || null
+  const activeId = cookieStore.get("activeSubAccountId")?.value?.trim()
+  if (!activeId) return null
+
+  let agencyId = expectedAgencyId
+  if (!agencyId) {
+    const auth = await requireTenantAuth("read_only")
+    if (!auth.authorized || !auth.agencyId) return null
+    agencyId = auth.agencyId
+  }
+
+  const owned = await db.subAgency.findFirst({
+    where: { id: activeId, agencyId },
+    select: { id: true },
+  })
+  return owned ? owned.id : null
 }
 
 export async function createSubAccount(_agencyId: string, name: string) {

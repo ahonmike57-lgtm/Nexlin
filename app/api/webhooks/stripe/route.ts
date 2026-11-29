@@ -8,23 +8,22 @@ export async function POST(req: NextRequest) {
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
 
-  if (!stripeSecretKey) {
-    return NextResponse.json({ error: "Stripe credentials not configured" }, { status: 500 })
+  if (!stripeSecretKey || !webhookSecret) {
+    return NextResponse.json({ error: "Stripe webhook verification not configured" }, { status: 503 })
   }
 
   const stripe = new Stripe(stripeSecretKey, { apiVersion: "2026-06-24.dahlia" })
   const bodyText = await req.text()
-  const signature = req.headers.get("stripe-signature")
+  const signature = req.headers.get("stripe-signature")?.trim()
+
+  if (!signature) {
+    return NextResponse.json({ error: "Missing stripe-signature header" }, { status: 400 })
+  }
 
   let event: Stripe.Event
 
   try {
-    if (webhookSecret && signature) {
-      event = stripe.webhooks.constructEvent(bodyText, signature, webhookSecret)
-    } else {
-      // In development mode without webhook secret, parse payload directly
-      event = JSON.parse(bodyText) as Stripe.Event
-    }
+    event = stripe.webhooks.constructEvent(bodyText, signature, webhookSecret)
   } catch (err: any) {
     console.error("Stripe Webhook Signature Verification Error:", err.message)
     await logWebhookDelivery({
