@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Star, MessageSquare, Send, Mail, Smartphone, Copy, Check } from "lucide-react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { sendReviewRequest } from "@/app/actions/reputation"
 import { toast } from "sonner"
@@ -59,15 +59,15 @@ export default function ReputationClient({ initialData, contacts, agencyId }: { 
           <p className="text-text-secondary text-sm">Monitor and grow your online reviews.</p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={handleCopyReviewLink} className="gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={handleCopyReviewLink} className="gap-2">
             {copiedLink ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
             Copy Review Link
           </Button>
 
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2">
+              <Button type="button" className="gap-2">
                 <Send className="w-4 h-4" />
                 Send Review Request
               </Button>
@@ -75,6 +75,9 @@ export default function ReputationClient({ initialData, contacts, agencyId }: { 
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Send Review Request</DialogTitle>
+                <DialogDescription>
+                  Select a contact and delivery channel to send a customer feedback invite.
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
@@ -99,20 +102,24 @@ export default function ReputationClient({ initialData, contacts, agencyId }: { 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Channel</label>
                   <div className="flex gap-4">
-                    <div
+                    <button
+                      type="button"
+                      aria-pressed={selectedChannel === "email"}
                       className={`flex-1 p-3 border rounded-lg cursor-pointer flex flex-col items-center gap-2 transition-colors ${selectedChannel === "email" ? "border-primary bg-primary/5 text-primary" : "border-border text-text-secondary hover:border-primary/50"}`}
                       onClick={() => setSelectedChannel("email")}
                     >
                       <Mail className="w-5 h-5" />
                       <span className="text-sm font-medium">Email</span>
-                    </div>
-                    <div
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={selectedChannel === "sms"}
                       className={`flex-1 p-3 border rounded-lg cursor-pointer flex flex-col items-center gap-2 transition-colors ${selectedChannel === "sms" ? "border-primary bg-primary/5 text-primary" : "border-border text-text-secondary hover:border-primary/50"}`}
                       onClick={() => setSelectedChannel("sms")}
                     >
                       <Smartphone className="w-5 h-5" />
                       <span className="text-sm font-medium">SMS</span>
-                    </div>
+                    </button>
                   </div>
                 </div>
 
@@ -207,7 +214,7 @@ export default function ReputationClient({ initialData, contacts, agencyId }: { 
                   </div>
                   <p className="text-sm text-text-secondary mb-3">&ldquo;{review.content}&rdquo;</p>
                   <div className="flex justify-between items-center text-xs text-text-secondary">
-                    <span>{new Date(review.createdAt).toLocaleDateString()}</span>
+                    <span suppressHydrationWarning>{new Date(review.createdAt).toLocaleDateString()}</span>
                   </div>
                 </div>
               ))}

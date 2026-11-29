@@ -441,7 +441,7 @@ export default function ChatClient({
       {/* Main 3-Column Studio */}
       <div className="h-[calc(100vh-11rem)] sm:h-[calc(100vh-12rem)] min-h-[500px] rounded-2xl border border-border bg-bg-primary overflow-hidden shadow-sm flex flex-col md:grid md:grid-cols-12">
         {/* Compact Mobile Channel Strip */}
-        <div className="flex md:hidden items-center gap-2 px-3 py-2 border-b border-border bg-bg-secondary/30 overflow-x-auto shrink-0">
+        <div className="flex md:hidden flex-wrap items-center gap-2 px-3 py-2 border-b border-border bg-bg-secondary/30 shrink-0">
           <span className="text-[10px] font-bold uppercase tracking-wider text-text-secondary shrink-0">SMS:</span>
           <span className="text-[11px] font-medium text-text-primary shrink-0">{channels.sms.label}</span>
           <button
@@ -592,7 +592,7 @@ export default function ChatClient({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-bold text-xs text-text-primary truncate">{name}</span>
-                        <span className="text-[10px] text-text-secondary shrink-0">{time}</span>
+                        <span suppressHydrationWarning className="text-[10px] text-text-secondary shrink-0">{time}</span>
                       </div>
                       <p className="text-xs text-text-secondary truncate mt-0.5">{preview}</p>
                     </div>
@@ -669,7 +669,7 @@ export default function ChatClient({
                         }`}
                       >
                         <p className="whitespace-pre-wrap">{m.content}</p>
-                        <p className={`text-[10px] mt-1 text-right ${m.isOutbound ? "text-white/70" : "text-text-secondary"}`}>
+                        <p suppressHydrationWarning className={`text-[10px] mt-1 text-right ${m.isOutbound ? "text-white/70" : "text-text-secondary"}`}>
                           {format(new Date(m.createdAt), "h:mm a")}
                         </p>
                       </div>

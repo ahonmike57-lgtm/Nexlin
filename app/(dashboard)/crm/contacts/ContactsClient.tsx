@@ -256,7 +256,7 @@ export default function ContactsClient({ initialContacts }: { initialContacts: a
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-text-secondary uppercase bg-bg-secondary/80 sticky top-0 z-10">
               <tr>
-                <th className="px-4 sm:px-6 py-3 font-semibold w-12">
+                <th className="px-3 sm:px-4 py-3 font-semibold w-10">
                   <input
                     type="checkbox"
                     aria-label="Select all filtered contacts"
@@ -265,12 +265,12 @@ export default function ContactsClient({ initialContacts }: { initialContacts: a
                     onChange={toggleSelectAll}
                   />
                 </th>
-                <th className="px-4 sm:px-6 py-3 font-semibold">Name</th>
-                <th className="px-4 sm:px-6 py-3 font-semibold">Contact Info</th>
-                <th className="px-4 sm:px-6 py-3 font-semibold">Company</th>
-                <th className="px-4 sm:px-6 py-3 font-semibold">Lead Score</th>
-                <th className="px-4 sm:px-6 py-3 font-semibold">Enrichment</th>
-                <th className="px-4 sm:px-6 py-3 font-semibold text-right">Actions</th>
+                <th className="px-3 sm:px-4 py-3 font-semibold">Name</th>
+                <th className="px-3 sm:px-4 py-3 font-semibold">Contact Info</th>
+                <th className="px-3 sm:px-4 py-3 font-semibold">Company</th>
+                <th className="px-3 sm:px-4 py-3 font-semibold">Lead Score</th>
+                <th className="px-3 sm:px-4 py-3 font-semibold">Enrichment</th>
+                <th className="px-3 sm:px-4 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -293,7 +293,7 @@ export default function ContactsClient({ initialContacts }: { initialContacts: a
                       isSelected ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-bg-secondary/50"
                     }`}
                   >
-                    <td className="px-4 sm:px-6 py-4" onClick={(e) => toggleSelectOne(contact.id, e)}>
+                    <td className="px-3 sm:px-4 py-3" onClick={(e) => toggleSelectOne(contact.id, e)}>
                       <input
                         type="checkbox"
                         aria-label={`Select ${fullName}`}
@@ -302,30 +302,28 @@ export default function ContactsClient({ initialContacts }: { initialContacts: a
                         onChange={() => {}}
                       />
                     </td>
-                    <td className="px-4 sm:px-6 py-4 font-medium text-text-primary whitespace-nowrap">
-                      <div className="flex items-center gap-3">
+                    <td className="px-3 sm:px-4 py-3 font-medium text-text-primary whitespace-nowrap">
+                      <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
                           {contact.firstName?.charAt(0) || "U"}
                         </div>
-                        <div>
-                          <div>{contact.firstName} {contact.lastName}</div>
-                        </div>
+                        <div className="truncate max-w-[160px]">{contact.firstName} {contact.lastName}</div>
                       </div>
                     </td>
-                  <td className="px-4 sm:px-6 py-4">
+                  <td className="px-3 sm:px-4 py-3">
                     <div className="flex flex-col gap-1 text-text-secondary">
-                      <span className="flex items-center gap-1 hover:text-primary"><Mail className="w-3 h-3 shrink-0" /> {contact.email || "-"}</span>
-                      {contact.phone && <span className="flex items-center gap-1 hover:text-primary"><Phone className="w-3 h-3 shrink-0" /> {contact.phone}</span>}
+                      <span className="flex items-center gap-1 hover:text-primary truncate max-w-[180px]"><Mail className="w-3 h-3 shrink-0" /> <span className="truncate">{contact.email || "-"}</span></span>
+                      {contact.phone && <span className="flex items-center gap-1 hover:text-primary whitespace-nowrap"><Phone className="w-3 h-3 shrink-0" /> {contact.phone}</span>}
                     </div>
                   </td>
-                  <td className="px-4 sm:px-6 py-4 text-text-secondary font-medium">{contact.company || "-"}</td>
-                  <td className="px-4 sm:px-6 py-4">
+                  <td className="px-3 sm:px-4 py-3 text-text-secondary font-medium truncate max-w-[140px]">{contact.company || "-"}</td>
+                  <td className="px-3 sm:px-4 py-3">
                     <div className="flex items-center gap-2">
                        <Badge variant="outline" className={`font-medium ${getScoreColor(contact.leadScore || 0)}`}>
                          <Flame className="w-3 h-3 mr-1" />
                          {contact.leadScore || 0}
                        </Badge>
-                       <div className="w-16 h-1.5 bg-bg-secondary rounded-full overflow-hidden">
+                       <div className="w-14 h-1.5 bg-bg-secondary rounded-full overflow-hidden hidden sm:block">
                          <div 
                            className={`h-full ${contact.leadScore >= 80 ? 'bg-red-500' : contact.leadScore >= 50 ? 'bg-orange-500' : contact.leadScore >= 20 ? 'bg-yellow-500' : 'bg-blue-500'}`} 
                            style={{ width: `${Math.min(contact.leadScore || 0, 100)}%` }}
@@ -333,7 +331,7 @@ export default function ContactsClient({ initialContacts }: { initialContacts: a
                        </div>
                     </div>
                   </td>
-                  <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
                     <Button
                       type="button"
                       size="sm"
@@ -353,7 +351,7 @@ export default function ContactsClient({ initialContacts }: { initialContacts: a
                       {enrichingId === contact.id ? "Enriching..." : "Enrich"}
                     </Button>
                   </td>
-                  <td className="px-4 sm:px-6 py-4 text-right whitespace-nowrap">
+                  <td className="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button

@@ -162,7 +162,7 @@ export default function CalendarClient({
             </h2>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <Button type="button" variant="outline" size="sm" onClick={() => setShowSettings(true)}>
               <Settings2 className="w-4 h-4 mr-2" /> Preferences
             </Button>

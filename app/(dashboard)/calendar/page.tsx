@@ -15,9 +15,10 @@ export default async function CalendarPage() {
 
   const agencyId = await getOrCreateAgency()
 
-  // Fetch this week's appointments
-  const startDate = startOfWeek(new Date(), { weekStartsOn: 1 }) // Monday
-  const endDate = endOfWeek(new Date(), { weekStartsOn: 1 })
+  // Fetch appointments across surrounding weeks (-30d to +90d) so week navigation shows scheduled items
+  const now = new Date()
+  const startDate = addDays(startOfWeek(now, { weekStartsOn: 1 }), -30)
+  const endDate = addDays(endOfWeek(now, { weekStartsOn: 1 }), 90)
 
   const subAgencyId = await getActiveSubAccountId()
   const whereClause: any = {
@@ -51,14 +52,14 @@ export default async function CalendarPage() {
   })
 
   return (
-    <div className="h-full flex flex-col p-8 bg-bg-secondary">
-      <div className="flex items-center justify-between mb-8">
+    <div className="h-full flex flex-col">
+      <div className="flex items-center justify-between mb-4 sm:mb-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary">Calendar</h1>
-          <p className="text-text-secondary mt-1">Manage your team's schedule and bookings.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">Calendar</h1>
+          <p className="text-sm sm:text-base text-text-secondary mt-1">Manage your team&apos;s schedule and bookings.</p>
         </div>
       </div>
-      
+
       <CalendarClient initialAppointments={appointments} contacts={contacts} agencyId={agencyId} />
     </div>
   )

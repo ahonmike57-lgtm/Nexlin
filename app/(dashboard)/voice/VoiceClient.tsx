@@ -1,11 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Mic, Save, Play, Settings, Webhook, PhoneCall } from "lucide-react"
+import { Mic, Save, Play, Square, Settings, Webhook, PhoneCall } from "lucide-react"
 import { saveVoiceAgent } from "@/app/actions/voice"
 import { toast } from "sonner"
 
@@ -24,21 +24,50 @@ export default function VoiceClient({ initialAgents, agencyId }: { initialAgents
 
   const [form, setForm] = useState(defaultAgent)
   const [isSaving, setIsSaving] = useState(false)
+  const [isPlayingSample, setIsPlayingSample] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel()
+      }
+    }
+  }, [])
+
+  const handleToggleSample = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      toast.info("Browser speech synthesis is not available on this device.")
+      return
+    }
+    if (isPlayingSample) {
+      window.speechSynthesis.cancel()
+      setIsPlayingSample(false)
+      return
+    }
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(
+      form.greeting?.trim() || "Hello! Thank you for calling. How can I help you today?"
+    )
+    utterance.onend = () => setIsPlayingSample(false)
+    utterance.onerror = () => setIsPlayingSample(false)
+    setIsPlayingSample(true)
+    window.speechSynthesis.speak(utterance)
+  }
 
   const handleSave = async () => {
     setIsSaving(true)
     try {
-      const res = await saveVoiceAgent(agencyId, form)
+      const res: any = await saveVoiceAgent(agencyId, form)
       if (res.success) {
         toast.success("Voice Agent configuration saved!")
-        if (!form.id) {
+        if (!form.id && res.agent) {
           setForm(res.agent)
           setAgents([res.agent])
         }
       } else {
-        toast.error("Failed to save configuration")
+        toast.error(res.error || "Failed to save configuration")
       }
-    } catch (e) {
+    } catch {
       toast.error("An error occurred")
     }
     setIsSaving(false)
@@ -48,16 +77,16 @@ export default function VoiceClient({ initialAgents, agencyId }: { initialAgents
     <div className="h-full flex flex-col max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">AI Voice Agent</h1>
-          <p className="text-text-secondary">Configure an AI assistant to handle incoming calls 24/7.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">AI Voice Agent</h1>
+          <p className="text-sm sm:text-base text-text-secondary">Configure an AI assistant to handle incoming calls 24/7.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/voice/test">
-            <Button variant="outline">
+            <Button type="button" variant="outline">
               <Mic className="w-4 h-4 mr-2" /> Test Simulator
             </Button>
           </Link>
-          <Button variant="outline" onClick={async () => {
+          <Button type="button" variant="outline" onClick={async () => {
             setIsSaving(true)
             toast.loading("Simulating missed call...", { id: "sim" })
             try {
@@ -72,14 +101,14 @@ export default function VoiceClient({ initialAgents, agencyId }: { initialAgents
               } else {
                 toast.error(data.error || "Simulation failed", { id: "sim" })
               }
-            } catch (e) {
+            } catch {
               toast.error("Network error", { id: "sim" })
             }
             setIsSaving(false)
           }} disabled={isSaving}>
             <PhoneCall className="w-4 h-4 mr-2" /> Test Missed Call
           </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
+          <Button type="button" onClick={handleSave} disabled={isSaving}>
             <Save className="w-4 h-4 mr-2" /> {isSaving ? "Saving..." : "Save Agent"}
           </Button>
         </div>
@@ -132,7 +161,11 @@ export default function VoiceClient({ initialAgents, agencyId }: { initialAgents
                   <span className="font-medium block">Enable Auto-Reply</span>
                   <span className="text-xs text-text-secondary">Send an SMS instantly when a call is missed</span>
                 </div>
-                <button 
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(form.missedCallEnabled)}
+                  aria-label="Enable missed call auto-reply"
                   onClick={() => setForm({...form, missedCallEnabled: !form.missedCallEnabled})}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${form.missedCallEnabled ? 'bg-primary' : 'bg-text-secondary/30'}`}
                 >
@@ -157,7 +190,11 @@ export default function VoiceClient({ initialAgents, agencyId }: { initialAgents
                       <span className="font-medium block text-sm">AI Conversation Follow-Up</span>
                       <span className="text-xs text-text-secondary">Allow this agent to reply to their texts and book appointments</span>
                     </div>
-                    <button 
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(form.missedCallAIFollowUp)}
+                      aria-label="Enable AI conversation follow-up"
                       onClick={() => setForm({...form, missedCallAIFollowUp: !form.missedCallAIFollowUp})}
                       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${form.missedCallAIFollowUp ? 'bg-primary' : 'bg-text-secondary/30'}`}
                     >
@@ -191,9 +228,16 @@ export default function VoiceClient({ initialAgents, agencyId }: { initialAgents
                 </select>
               </div>
               <div className="p-3 bg-bg-primary rounded-lg border border-border flex items-center justify-between">
-                <span className="text-sm font-medium">Sample Audio</span>
-                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
-                  <Play className="w-4 h-4" />
+                <span className="text-sm font-medium">Sample Greeting Preview</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleToggleSample}
+                  aria-label={isPlayingSample ? "Stop sample greeting" : "Play sample greeting"}
+                  className="h-8 w-8 rounded-full"
+                >
+                  {isPlayingSample ? <Square className="w-3.5 h-3.5 text-primary" /> : <Play className="w-4 h-4" />}
                 </Button>
               </div>
             </div>
@@ -206,7 +250,11 @@ export default function VoiceClient({ initialAgents, agencyId }: { initialAgents
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Status</span>
-                <button 
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(form.isActive)}
+                  aria-label="Toggle voice agent active status"
                   onClick={() => setForm({...form, isActive: !form.isActive})}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${form.isActive ? 'bg-primary' : 'bg-text-secondary/30'}`}
                 >

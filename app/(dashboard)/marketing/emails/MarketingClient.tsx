@@ -6,23 +6,54 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
-  Mail, Plus, Eye, MousePointerClick, Settings, MoreVertical,
-  Sparkles, TrendingUp, Image as ImageIcon, Edit, Send, Trash2,
-  MessageSquare, Users, Loader2, CheckCircle, Tag
+  Mail, Plus, Eye, MoreVertical,
+  Sparkles, TrendingUp, Image as ImageIcon, Edit, Send,
+  MessageSquare, Loader2, CheckCircle, Tag
 } from "lucide-react"
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
-import { createCampaign, sendCampaign } from "@/app/actions/marketing"
-import { sendSmsBroadcast } from "@/app/actions/marketing"
-import { generateAiReply } from "@/app/actions/ai"
+import { createCampaign, sendCampaign, sendSmsBroadcast } from "@/app/actions/marketing"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import CampaignEditorModal from "./CampaignEditorModal"
 
 const EMAIL_TEMPLATES = [
-  { id: 1, name: "Product Launch", category: "Announcement", color: "bg-primary/20 text-primary" },
-  { id: 2, name: "Welcome Series", category: "Onboarding", color: "bg-success/20 text-success" },
-  { id: 3, name: "Monthly Digest", category: "Newsletter", color: "bg-warning/20 text-warning" },
-  { id: 4, name: "Flash Sale", category: "Promotion", color: "bg-error/20 text-error" },
+  {
+    id: "product-launch",
+    name: "Product Launch",
+    category: "Announcement",
+    color: "bg-primary/15 text-primary",
+    subject: "Introducing Our Latest Release — Built for Faster Growth",
+    previewText: "See what is new and claim early-access onboarding.",
+    content: "<p>Hi {{contact.firstName}},</p><p>We are excited to introduce our newest release designed to help your team close deals faster with zero extra manual setup.</p><p>Book a 15-minute walkthrough today to lock in early-access perks.</p><p>Best regards,<br/>The Team</p>",
+  },
+  {
+    id: "welcome-series",
+    name: "Welcome Series",
+    category: "Onboarding",
+    color: "bg-emerald-500/15 text-emerald-700",
+    subject: "Welcome aboard, {{contact.firstName}} — Here is how to start",
+    previewText: "Your quick-start checklist for the first 48 hours.",
+    content: "<p>Hi {{contact.firstName}},</p><p>Welcome aboard! Over the next few days, we will share the fastest ways to launch your first campaign and track results in real time.</p><p>Reply directly to this email anytime if you need a hand getting set up.</p>",
+  },
+  {
+    id: "monthly-digest",
+    name: "Monthly Digest",
+    category: "Newsletter",
+    color: "bg-amber-500/15 text-amber-700",
+    subject: "Monthly Insights: Highlights, Benchmarks & Playbooks",
+    previewText: "Top lessons and workflows from the past month.",
+    content: "<p>Hi {{contact.firstName}},</p><p>Here are this month&apos;s top insights, customer wins, and step-by-step playbooks you can deploy right away.</p><p>Read the full breakdown inside your portal or reply to chat with our team.</p>",
+  },
+  {
+    id: "flash-sale",
+    name: "Flash Sale",
+    category: "Promotion",
+    color: "bg-red-500/15 text-red-600",
+    subject: "48-Hour Window: Upgrade & Save on Your Plan",
+    previewText: "Limited-time partner pricing ends soon.",
+    content: "<p>Hi {{contact.firstName}},</p><p>For the next 48 hours, existing partners can lock in priority onboarding and bonus automation credits when upgrading.</p><p>Reply or click through before the window closes.</p>",
+  },
 ]
 
 const SMS_CHAR_LIMIT = 160
@@ -32,6 +63,7 @@ export default function MarketingClient({ initialCampaigns, agencyId }: { initia
   const [isCreating, setIsCreating] = useState(false)
   const [campaigns, setCampaigns] = useState<any[]>(initialCampaigns)
   const [editingCampaign, setEditingCampaign] = useState<any | null>(null)
+  const [previewTemplate, setPreviewTemplate] = useState<(typeof EMAIL_TEMPLATES)[number] | null>(null)
 
   // Per-row send state
   const [sendingId, setSendingId] = useState<string | null>(null)
@@ -66,6 +98,26 @@ export default function MarketingClient({ initialCampaigns, agencyId }: { initia
       toast.success("Campaign created! Add your subject and content below.")
     } else {
       toast.error("Failed to create campaign")
+    }
+    setIsCreating(false)
+  }
+
+  const handleUseTemplate = async (template: (typeof EMAIL_TEMPLATES)[number]) => {
+    setIsCreating(true)
+    const res = await createCampaign(agencyId, template.name)
+    if (res.success && res.data) {
+      const prefilled = {
+        ...res.data,
+        name: template.name,
+        subject: template.subject,
+        content: template.content,
+      }
+      setCampaigns((prev) => [prefilled, ...prev])
+      setPreviewTemplate(null)
+      setEditingCampaign(prefilled)
+      toast.success(`Loaded "${template.name}" template — save when ready`)
+    } else {
+      toast.error("Failed to create campaign from template")
     }
     setIsCreating(false)
   }
@@ -121,27 +173,28 @@ export default function MarketingClient({ initialCampaigns, agencyId }: { initia
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Marketing</h1>
-          <p className="text-text-secondary">Create, send, and analyze your email & SMS campaigns.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Marketing</h1>
+          <p className="text-sm sm:text-base text-text-secondary">Create, send, and analyze your email &amp; SMS campaigns.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/marketing/emails/builder">
-            <Button variant="outline">
+            <Button type="button" variant="outline">
               <Edit className="w-4 h-4 mr-2" /> Visual Drag Builder
             </Button>
           </Link>
-          <Button onClick={handleCreate} disabled={isCreating}>
+          <Button type="button" onClick={handleCreate} disabled={isCreating}>
             {isCreating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
             {isCreating ? "Creating..." : "New Campaign"}
           </Button>
         </div>
       </div>
 
-      <div className="flex border-b border-border gap-1">
+      <div className="flex border-b border-border gap-1 overflow-x-auto whitespace-nowrap">
         {tabs.map(tab => (
           <button
+            type="button"
             key={tab.id}
-            className={`flex items-center gap-2 px-5 py-3 font-medium text-sm border-b-2 transition-colors ${
+            className={`flex items-center gap-2 px-4 sm:px-5 py-3 font-medium text-sm border-b-2 transition-colors shrink-0 ${
               activeTab === tab.id
                 ? "border-primary text-primary"
                 : "border-transparent text-text-secondary hover:text-text-primary"
@@ -199,7 +252,7 @@ export default function MarketingClient({ initialCampaigns, agencyId }: { initia
                       <td className="px-6 py-4 text-text-secondary truncate max-w-[200px]">
                         {campaign.subject && campaign.subject !== "New Campaign Subject" ? campaign.subject : <span className="italic text-text-secondary/50">No subject</span>}
                       </td>
-                      <td className="px-6 py-4 text-text-secondary">{new Date(campaign.createdAt).toLocaleDateString()}</td>
+                      <td suppressHydrationWarning className="px-6 py-4 text-text-secondary">{new Date(campaign.createdAt).toLocaleDateString()}</td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-2">
                           <Button
@@ -348,31 +401,82 @@ export default function MarketingClient({ initialCampaigns, agencyId }: { initia
 
       {/* ── Templates Tab ── */}
       {activeTab === "templates" && (
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          <Card className="h-[300px] border-2 border-dashed border-border bg-bg-secondary/50 hover:bg-primary/5 hover:border-primary/50 transition-colors cursor-pointer group flex flex-col items-center justify-center">
-            <div className="w-12 h-12 rounded-full bg-bg-primary border border-border flex items-center justify-center mb-4 group-hover:scale-110 group-hover:border-primary/50 group-hover:text-primary transition-all">
-              <Plus className="w-6 h-6" />
-            </div>
-            <h3 className="font-semibold text-text-primary group-hover:text-primary transition-colors">Create Template</h3>
-          </Card>
-          {EMAIL_TEMPLATES.map(template => (
-            <Card key={template.id} className="overflow-hidden group cursor-pointer border border-border hover:shadow-md transition-all">
-              <div className="h-48 bg-bg-secondary relative flex items-center justify-center border-b border-border">
-                <ImageIcon className="w-12 h-12 text-border" />
-                <div className="absolute inset-0 bg-primary/80 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                  <Button size="sm" variant="secondary">Preview</Button>
-                  <Button size="sm">Use</Button>
-                </div>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <Link
+              href="/marketing/emails/builder"
+              className="h-[300px] border-2 border-dashed border-border bg-bg-secondary/50 hover:bg-primary/5 hover:border-primary/50 transition-colors cursor-pointer group flex flex-col items-center justify-center rounded-xl"
+            >
+              <div className="w-12 h-12 rounded-full bg-bg-primary border border-border flex items-center justify-center mb-4 group-hover:scale-110 group-hover:border-primary/50 group-hover:text-primary transition-all">
+                <Plus className="w-6 h-6" />
               </div>
-              <CardContent className="p-4">
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="font-semibold">{template.name}</h3>
+              <h3 className="font-semibold text-text-primary group-hover:text-primary transition-colors">Open Drag Builder</h3>
+              <p className="text-xs text-text-secondary mt-1">Design a custom email template</p>
+            </Link>
+            {EMAIL_TEMPLATES.map(template => (
+              <Card key={template.id} className="overflow-hidden group border border-border hover:shadow-md transition-all">
+                <div className="h-48 bg-bg-secondary relative flex flex-col items-center justify-center p-4 text-center border-b border-border">
+                  <ImageIcon className="w-10 h-10 text-border mb-2" />
+                  <p className="text-xs text-text-secondary line-clamp-2">{template.previewText}</p>
+                  <div className="absolute inset-0 bg-primary/85 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setPreviewTemplate(template)}
+                    >
+                      Preview
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isCreating}
+                      onClick={() => handleUseTemplate(template)}
+                    >
+                      Use
+                    </Button>
+                  </div>
                 </div>
-                <Badge className={`bg-transparent border-none px-0 ${template.color}`}>{template.category}</Badge>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                <CardContent className="p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <h3 className="font-semibold">{template.name}</h3>
+                  </div>
+                  <Badge className={`border-none px-2 py-0.5 ${template.color}`}>{template.category}</Badge>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <Dialog open={!!previewTemplate} onOpenChange={(open) => !open && setPreviewTemplate(null)}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{previewTemplate?.name}</DialogTitle>
+                <DialogDescription>
+                  Subject: {previewTemplate?.subject}
+                </DialogDescription>
+              </DialogHeader>
+              {previewTemplate && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl border border-border bg-bg-secondary/40 text-sm text-text-primary space-y-2 leading-relaxed">
+                    <p className="text-xs text-text-secondary">{previewTemplate.previewText}</p>
+                    <div
+                      className="prose prose-sm max-w-none text-text-primary"
+                      dangerouslySetInnerHTML={{ __html: previewTemplate.content }}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => setPreviewTemplate(null)}>
+                      Close
+                    </Button>
+                    <Button type="button" disabled={isCreating} onClick={() => handleUseTemplate(previewTemplate)}>
+                      Use This Template
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+        </>
       )}
 
       {/* ── Analytics Tab ── */}
