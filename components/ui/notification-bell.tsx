@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { createPortal } from "react-dom"
 import { Bell, X, Zap, UserPlus, FileText, Star, Mail, Flame, Calendar, Info } from "lucide-react"
 import PusherClient from "pusher-js"
@@ -42,6 +43,7 @@ const colorMap: Record<string, string> = {
 }
 
 export default function NotificationBell({ agencyId }: { agencyId?: string }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [dropdownPos, setDropdownPos] = useState({ top: 0, right: 0 })
@@ -84,7 +86,7 @@ export default function NotificationBell({ agencyId }: { agencyId?: string }) {
     const rect = buttonRef.current.getBoundingClientRect()
     setDropdownPos({
       top: rect.bottom + 8,
-      right: window.innerWidth - rect.right,
+      right: Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - 320)),
     })
   }
 
@@ -101,18 +103,29 @@ export default function NotificationBell({ agencyId }: { agencyId?: string }) {
       if (buttonRef.current?.contains(target) || dropdownRef.current?.contains(target)) return
       setOpen(false)
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
     document.addEventListener("mousedown", handler)
-    return () => document.removeEventListener("mousedown", handler)
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", handler)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
   }, [open])
 
   useEffect(() => {
     if (!open) return
-    const close = () => setOpen(false)
-    window.addEventListener("scroll", close, true)
-    window.addEventListener("resize", close)
+    const handleScroll = (e: Event) => {
+      if (e.target instanceof Node && dropdownRef.current?.contains(e.target)) return
+      setOpen(false)
+    }
+    const handleResize = () => setOpen(false)
+    window.addEventListener("scroll", handleScroll, true)
+    window.addEventListener("resize", handleResize)
     return () => {
-      window.removeEventListener("scroll", close, true)
-      window.removeEventListener("resize", close)
+      window.removeEventListener("scroll", handleScroll, true)
+      window.removeEventListener("resize", handleResize)
     }
   }, [open])
 
@@ -158,6 +171,16 @@ export default function NotificationBell({ agencyId }: { agencyId?: string }) {
     await markNotificationAsRead(id).catch(() => {})
   }
 
+  const handleNotificationClick = async (notif: Notification) => {
+    if (!notif.read) {
+      void handleMarkRead(notif.id)
+    }
+    if (notif.link && notif.link.startsWith("/") && !notif.link.startsWith("//")) {
+      setOpen(false)
+      router.push(notif.link)
+    }
+  }
+
   const formatTime = (date: Date) => {
     const diff = Date.now() - date.getTime()
     const mins = Math.floor(diff / 60000)
@@ -171,19 +194,21 @@ export default function NotificationBell({ agencyId }: { agencyId?: string }) {
   const dropdown = (
     <div
       ref={dropdownRef}
+      role="dialog"
+      aria-label="Notifications"
       style={{ top: dropdownPos.top, right: dropdownPos.right, position: "fixed" }}
-      className="w-84 bg-bg-primary border border-border rounded-xl shadow-2xl z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
+      className="w-80 sm:w-84 max-w-[calc(100vw-1rem)] bg-bg-primary border border-border rounded-xl shadow-2xl z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-bg-secondary/50">
         <h3 className="font-semibold text-sm text-text-primary">Notifications</h3>
         <div className="flex items-center gap-3">
           {unreadCount > 0 && (
-            <button onClick={handleMarkAllRead} className="text-xs text-primary hover:underline font-medium">
+            <button type="button" onClick={handleMarkAllRead} className="text-xs text-primary hover:underline font-medium">
               Mark all read
             </button>
           )}
-          <button onClick={() => setOpen(false)}>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close notifications">
             <X className="w-4 h-4 text-text-secondary hover:text-text-primary" />
           </button>
         </div>
@@ -203,7 +228,7 @@ export default function NotificationBell({ agencyId }: { agencyId?: string }) {
             return (
               <div
                 key={notif.id}
-                onClick={() => handleMarkRead(notif.id)}
+                onClick={() => handleNotificationClick(notif)}
                 className={`flex gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-bg-secondary ${
                   !notif.read ? "bg-primary/5" : ""
                 }`}
@@ -233,7 +258,11 @@ export default function NotificationBell({ agencyId }: { agencyId?: string }) {
     <div className="relative">
       <button
         ref={buttonRef}
+        type="button"
         onClick={toggleOpen}
+        aria-label="Notifications"
+        aria-expanded={open}
+        aria-haspopup="dialog"
         className="w-10 h-10 rounded-full bg-bg-secondary flex items-center justify-center text-text-secondary hover:text-primary transition-colors relative"
       >
         <Bell className="w-5 h-5" />

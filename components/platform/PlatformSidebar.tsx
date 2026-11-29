@@ -109,7 +109,7 @@ const allRoutes: RouteItem[] = [
   },
 ];
 
-export function PlatformSidebar() {
+export function PlatformSidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const pathname = usePathname();
   const { data: session } = useSession();
 
@@ -147,6 +147,7 @@ export function PlatformSidebar() {
             <Link
               key={route.href}
               href={route.href}
+              onClick={() => onNavigate?.()}
               className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 isActive ? 'bg-primary/10 text-primary font-semibold' : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
               }`}

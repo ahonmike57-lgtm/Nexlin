@@ -13,10 +13,10 @@ function Badge({ className, variant = "default", ...props }: BadgeProps) {
         {
           "border-transparent bg-primary text-white hover:bg-primary-hover": variant === "default",
           "border-transparent bg-secondary text-white hover:opacity-90": variant === "secondary",
-          "border-transparent bg-error text-white hover:opacity-90": variant === "danger",
-          "border-transparent bg-success text-white hover:opacity-90": variant === "success",
-          "border-transparent bg-warning text-white hover:opacity-90": variant === "warning",
-          "text-foreground": variant === "outline",
+          "border-transparent bg-red-600 text-white hover:bg-red-700": variant === "danger",
+          "border-transparent bg-emerald-700 text-white hover:bg-emerald-800": variant === "success",
+          "border-transparent bg-amber-600 text-white hover:bg-amber-700": variant === "warning",
+          "border-border text-foreground": variant === "outline",
         },
         className
       )}

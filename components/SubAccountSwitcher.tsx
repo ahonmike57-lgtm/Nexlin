@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { getSubAccounts, setActiveSubAccount, getActiveSubAccountId } from "@/app/actions/subaccounts"
 import { useRouter } from "next/navigation"
 import { Building2, Check, ChevronsUpDown } from "lucide-react"
@@ -10,18 +10,44 @@ export default function SubAccountSwitcher() {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const containerRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
 
   useEffect(() => {
     async function fetchAccounts() {
-      const accounts = await getSubAccounts()
-      const currentActive = await getActiveSubAccountId()
-      setSubAccounts(accounts)
-      setActiveId(currentActive)
-      setIsLoading(false)
+      try {
+        const [accounts, currentActive] = await Promise.all([
+          getSubAccounts(),
+          getActiveSubAccountId(),
+        ])
+        setSubAccounts(Array.isArray(accounts) ? accounts : [])
+        setActiveId(currentActive ?? null)
+      } catch (err) {
+        console.error("Failed to load sub-accounts:", err)
+      } finally {
+        setIsLoading(false)
+      }
     }
     fetchAccounts()
   }, [])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsOpen(false)
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [isOpen])
 
   const handleSelect = async (id: string | null) => {
     await setActiveSubAccount(id)
@@ -31,13 +57,16 @@ export default function SubAccountSwitcher() {
     router.refresh()
   }
 
-  if (isLoading) return <div className="animate-pulse h-12 bg-bg-secondary rounded-lg"></div>
+  if (isLoading) return <div className="animate-pulse h-[58px] bg-bg-secondary rounded-lg" />
 
   const activeAccount = subAccounts.find(a => a.id === activeId)
 
   return (
-    <div className="relative">
-      <button 
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center justify-between p-3 rounded-lg border border-border bg-bg-secondary hover:bg-bg-primary transition-colors"
       >
@@ -56,9 +85,12 @@ export default function SubAccountSwitcher() {
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-bg-primary border border-border rounded-lg shadow-xl z-50 overflow-hidden">
+        <div role="listbox" className="absolute top-full left-0 right-0 mt-2 bg-bg-primary border border-border rounded-lg shadow-xl z-50 overflow-hidden">
           <div className="max-h-64 overflow-y-auto">
             <button
+              type="button"
+              role="option"
+              aria-selected={!activeId}
               onClick={() => handleSelect(null)}
               className={`w-full flex items-center justify-between p-3 text-sm hover:bg-bg-secondary transition-colors ${!activeId ? 'text-primary font-bold bg-primary/5' : ''}`}
             >
@@ -72,6 +104,9 @@ export default function SubAccountSwitcher() {
             {subAccounts.map((account) => (
               <button
                 key={account.id}
+                type="button"
+                role="option"
+                aria-selected={activeId === account.id}
                 onClick={() => handleSelect(account.id)}
                 className={`w-full flex items-center justify-between p-3 text-sm border-t border-border hover:bg-bg-secondary transition-colors ${activeId === account.id ? 'text-primary font-bold bg-primary/5' : ''}`}
               >

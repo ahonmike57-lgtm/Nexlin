@@ -1,64 +1,151 @@
 "use client"
+
 import * as React from "react"
 import { useState, useRef, useEffect, useContext } from "react"
+import { cn } from "@/lib/utils"
 
-const DropdownMenuContext = React.createContext<any>(null)
+interface DropdownMenuContextValue {
+  open: boolean
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>
+}
 
-export const DropdownMenu = ({ children }: any) => {
+const DropdownMenuContext = React.createContext<DropdownMenuContextValue | null>(
+  null
+)
+
+function useDropdownMenuContext(component: string) {
+  const ctx = useContext(DropdownMenuContext)
+  if (!ctx) {
+    throw new Error(`${component} must be used within a <DropdownMenu>`)
+  }
+  return ctx
+}
+
+export function DropdownMenu({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const handleClickOutside = (event: any) => {
-      if (ref.current && !ref.current.contains(event.target)) {
+    if (!open) return
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) {
         setOpen(false)
       }
     }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false)
+      }
+    }
+
     document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [])
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [open])
 
   return (
     <DropdownMenuContext.Provider value={{ open, setOpen }}>
-      <div ref={ref} className="relative inline-block text-left">{children}</div>
+      <div ref={ref} className="relative inline-block text-left">
+        {children}
+      </div>
     </DropdownMenuContext.Provider>
   )
 }
 
-export const DropdownMenuTrigger = ({ children, asChild }: any) => {
-  const { open, setOpen } = useContext(DropdownMenuContext)
+export function DropdownMenuTrigger({
+  children,
+  asChild,
+}: {
+  children: React.ReactNode
+  asChild?: boolean
+}) {
+  const { open, setOpen } = useDropdownMenuContext("DropdownMenuTrigger")
+
   if (asChild && React.isValidElement(children)) {
-    return React.cloneElement(children as React.ReactElement, {
-      onClick: (e: any) => {
-        setOpen(!open)
-        if ((children.props as any).onClick) (children.props as any).onClick(e)
-      }
-    } as any)
+    const childProps = children.props as Record<string, any>
+    return React.cloneElement(children as React.ReactElement<any>, {
+      "aria-expanded": open,
+      "aria-haspopup": "menu",
+      onClick: (e: React.MouseEvent) => {
+        setOpen((prev) => !prev)
+        childProps.onClick?.(e)
+      },
+    })
   }
-  return <div onClick={() => setOpen(!open)} className="cursor-pointer">{children}</div>
+
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-haspopup="menu"
+      onClick={() => setOpen((prev) => !prev)}
+      className="cursor-pointer"
+    >
+      {children}
+    </button>
+  )
 }
 
-export const DropdownMenuContent = ({ children, align }: any) => {
-  const { open } = useContext(DropdownMenuContext)
+export function DropdownMenuContent({
+  children,
+  align = "start",
+  className,
+}: {
+  children: React.ReactNode
+  align?: "start" | "end"
+  className?: string
+}) {
+  const { open } = useDropdownMenuContext("DropdownMenuContent")
   if (!open) return null
+
   return (
-    <div className={`absolute z-50 ${align === 'end' ? 'right-0' : 'left-0'} mt-2 w-48 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 p-1`}>
+    <div
+      role="menu"
+      className={cn(
+        "absolute z-50 mt-2 w-48 rounded-lg border border-border bg-bg-primary p-1 text-text-primary shadow-xl",
+        align === "end" ? "right-0" : "left-0",
+        className
+      )}
+    >
       {children}
     </div>
   )
 }
 
-export const DropdownMenuItem = ({ children, className, onClick }: any) => {
-  const { setOpen } = useContext(DropdownMenuContext)
+export function DropdownMenuItem({
+  children,
+  className,
+  onClick,
+  disabled = false,
+}: {
+  children: React.ReactNode
+  className?: string
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void
+  disabled?: boolean
+}) {
+  const { setOpen } = useDropdownMenuContext("DropdownMenuItem")
+
   return (
-    <div 
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
       onClick={(e) => {
+        if (disabled) return
         setOpen(false)
-        if (onClick) onClick(e)
-      }} 
-      className={`flex items-center cursor-pointer px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-sm ${className || ""}`}
+        onClick?.(e)
+      }}
+      className={cn(
+        "flex w-full items-center rounded-md px-3 py-2 text-left text-sm text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-50",
+        className
+      )}
     >
       {children}
-    </div>
+    </button>
   )
 }

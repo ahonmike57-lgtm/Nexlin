@@ -145,14 +145,23 @@ export default function AutoTranslator() {
       document.body.appendChild(script)
     }
 
-    // Click outside handler for language menu
+    // Click outside & Escape handlers for language menu
     const handleClickOutside = (event: MouseEvent) => {
       if (popupRef.current && !popupRef.current.contains(event.target as Node)) {
         setIsOpen(false)
       }
     }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false)
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
   }, [isPublicRoute])
 
   // 2. Helper to trigger Google Translate on DOM
@@ -305,6 +314,8 @@ export default function AutoTranslator() {
               <span>Auto-Translated from IP</span>
             </div>
             <button
+              type="button"
+              aria-label="Close translation notice"
               onClick={() => setShowAutoNotice(false)}
               className="text-text-muted hover:text-text-primary p-0.5 rounded-md hover:bg-bg-secondary"
             >
@@ -336,6 +347,9 @@ export default function AutoTranslator() {
       <div ref={popupRef} className="notranslate fixed bottom-4 left-4 z-[9998]">
         {/* Toggle Pill Button */}
         <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-label="Switch website language"
           onClick={() => setIsOpen(!isOpen)}
           className={`flex items-center gap-2 px-3 py-2 rounded-full border shadow-xl backdrop-blur-md transition-all duration-200 text-xs font-medium ${
             currentLang !== "en"

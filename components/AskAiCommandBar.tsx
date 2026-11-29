@@ -34,9 +34,8 @@ import {
   Bot
 } from "lucide-react"
 import { generateAiReply } from "@/app/actions/ai"
-import { createContact } from "@/app/actions/contacts"
 import { toast } from "sonner"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 
 declare global {
@@ -143,10 +142,12 @@ export function AskAiCommandBar() {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault()
-      setSelectedIndex((prev) => (prev + 1) % Math.max(1, filteredItems.length))
+      if (filteredItems.length === 0) return
+      setSelectedIndex((prev) => (prev + 1) % filteredItems.length)
     } else if (e.key === "ArrowUp") {
       e.preventDefault()
-      setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % Math.max(1, filteredItems.length))
+      if (filteredItems.length === 0) return
+      setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % filteredItems.length)
     } else if (e.key === "Enter") {
       e.preventDefault()
       if (filteredItems[selectedIndex]) {
@@ -160,7 +161,6 @@ export function AskAiCommandBar() {
   const executeItem = (item: NavItem) => {
     setOpen(false)
     router.push(item.href)
-    toast.success(`Navigating to ${item.title}`)
   }
 
   const handleAskAi = async () => {
@@ -223,16 +223,19 @@ export function AskAiCommandBar() {
     <>
       {/* Top Bar Quick Trigger Button */}
       <button
+        type="button"
+        aria-label="Open command bar"
         onClick={() => {
           setOpen(true)
           setQuery("")
           setAiResponse(null)
         }}
-        className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-bg-secondary/60 hover:bg-bg-secondary text-text-secondary text-xs transition-all hover:border-primary/40 shadow-sm"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-bg-secondary/60 hover:bg-bg-secondary text-text-secondary text-xs transition-all hover:border-primary/40 shadow-sm"
       >
-        <Search className="w-3.5 h-3.5" />
-        <span>Search or jump to...</span>
-        <kbd className="ml-2 font-mono text-[10px] bg-bg-primary px-1.5 py-0.5 rounded border border-border text-text-secondary">
+        <Search className="w-3.5 h-3.5 shrink-0" />
+        <span className="hidden sm:inline truncate">Search or jump to...</span>
+        <span className="sm:hidden">Search</span>
+        <kbd className="hidden md:inline ml-2 font-mono text-[10px] bg-bg-primary px-1.5 py-0.5 rounded border border-border text-text-secondary">
           ⌘K
         </kbd>
       </button>
@@ -240,8 +243,13 @@ export function AskAiCommandBar() {
       {/* Spotlight Command Modal */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl p-0 gap-0 overflow-hidden bg-bg-primary border-border shadow-2xl rounded-2xl">
+          <DialogTitle className="sr-only">Universal Command Bar</DialogTitle>
+          <DialogDescription className="sr-only">
+            Search pages, trigger quick actions, or ask Nexlin AI.
+          </DialogDescription>
+
           {/* Header & Input Field */}
-          <div className="p-3 border-b border-border flex items-center gap-2.5 bg-bg-secondary/40">
+          <div className="p-3 pr-12 border-b border-border flex items-center gap-2.5 bg-bg-secondary/40">
             <Search className="w-5 h-5 text-primary ml-1 shrink-0" />
             <input
               type="text"
@@ -256,6 +264,7 @@ export function AskAiCommandBar() {
             <button
               type="button"
               onClick={toggleVoice}
+              aria-label={listening ? "Stop voice command" : "Voice command"}
               className={`p-1.5 rounded-lg border transition-all ${
                 listening
                   ? "bg-red-500/10 border-red-500/30 text-red-500 animate-pulse"
@@ -280,6 +289,7 @@ export function AskAiCommandBar() {
           {/* Filter Category Tabs */}
           <div className="px-3 py-2 border-b border-border flex gap-1.5 bg-bg-secondary/20 text-xs">
             <button
+              type="button"
               onClick={() => setActiveTab("all")}
               className={`px-2.5 py-1 rounded-md transition-all ${
                 activeTab === "all" ? "bg-primary text-white font-medium shadow-sm" : "text-text-secondary hover:bg-bg-secondary"
@@ -288,6 +298,7 @@ export function AskAiCommandBar() {
               All ({COMMAND_ITEMS.length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab("nav")}
               className={`px-2.5 py-1 rounded-md transition-all ${
                 activeTab === "nav" ? "bg-primary text-white font-medium shadow-sm" : "text-text-secondary hover:bg-bg-secondary"
@@ -296,6 +307,7 @@ export function AskAiCommandBar() {
               Pages ({COMMAND_ITEMS.filter((i) => i.category === "Navigation").length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab("actions")}
               className={`px-2.5 py-1 rounded-md transition-all ${
                 activeTab === "actions" ? "bg-primary text-white font-medium shadow-sm" : "text-text-secondary hover:bg-bg-secondary"

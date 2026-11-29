@@ -37,7 +37,7 @@ export default function RootLayout({
           <ImpersonationBanner />
           {children}
         </Providers>
-        <Toaster position="bottom-right" richColors />
+        <Toaster position="top-right" richColors />
         <PwaRegister />
         <AutoTranslator />
       </body>

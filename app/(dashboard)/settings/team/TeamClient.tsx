@@ -201,18 +201,18 @@ export default function TeamClient({
         </Card>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 2xl:grid-cols-3 gap-6">
+        <div className="2xl:col-span-2">
           <Card>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="text-xs text-text-secondary uppercase bg-bg-secondary border-b border-border">
                   <tr>
-                    <th className="px-6 py-4 font-medium">Name</th>
-                    <th className="px-6 py-4 font-medium">Role</th>
-                    <th className="px-6 py-4 font-medium">Status</th>
-                    <th className="px-6 py-4 font-medium">Joined</th>
-                    <th className="px-6 py-4 font-medium text-right">Actions</th>
+                    <th className="px-4 py-3 font-medium">Name</th>
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">Role</th>
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">Joined</th>
+                    <th className="px-4 py-3 font-medium text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -224,21 +224,21 @@ export default function TeamClient({
 
                     return (
                       <tr key={member.id} className="border-b border-border hover:bg-bg-secondary/50 transition-colors">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold shrink-0">
                               {member.name?.[0]?.toUpperCase() || member.email?.[0]?.toUpperCase() || "U"}
                             </div>
-                            <div>
-                              <p className="font-semibold text-text-primary">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-text-primary truncate max-w-[220px]">
                                 {member.name || member.email?.split("@")[0] || "Member"}
                                 {isSelf && <span className="ml-1.5 text-xs font-normal text-text-secondary">(You)</span>}
                               </p>
-                              <p className="text-xs text-text-secondary">{member.email || "No email"}</p>
+                              <p className="text-xs text-text-secondary truncate max-w-[220px]">{member.email || "No email"}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           {canManage ? (
                             <select
                               aria-label={`Role for ${member.email}`}
@@ -259,15 +259,15 @@ export default function TeamClient({
                             </Badge>
                           )}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <Badge variant={member.status === "pending" ? "outline" : "secondary"}>
                             {member.status === "pending" ? "Pending Invite" : "Active"}
                           </Badge>
                         </td>
-                        <td className="px-6 py-4 text-text-secondary">
+                        <td className="px-4 py-3 text-text-secondary whitespace-nowrap">
                           {new Date(member.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="px-6 py-4 text-right">
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
                           {canManage ? (
                             <div className="inline-flex items-center justify-end gap-1">
                               <Button

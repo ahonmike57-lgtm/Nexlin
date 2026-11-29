@@ -1,6 +1,7 @@
+import Link from "next/link"
 import { getSession } from "@/lib/auth"
 import { redirect } from "next/navigation"
-import { PlatformSidebar } from "@/components/platform/PlatformSidebar"
+import { PlatformShell } from "@/components/platform/PlatformShell"
 
 export default async function PlatformLayout({
   children,
@@ -15,35 +16,27 @@ export default async function PlatformLayout({
   }
 
   try {
-    return (
-      <div className="flex h-screen bg-bg-secondary overflow-hidden text-text-primary">
-        <aside className="w-64 bg-bg-primary border-r border-border flex flex-col z-10 hidden md:flex">
-          <PlatformSidebar />
-        </aside>
-
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-16 bg-bg-primary border-b border-border flex items-center justify-between px-6 z-[50] relative">
-            <div className="flex-1 max-w-md">
-              <h2 className="text-lg font-bold text-text-primary">Platform Administration</h2>
-            </div>
-          </header>
-          
-          <main className="flex-1 overflow-y-auto p-8">
-            <div className="max-w-7xl mx-auto">
-              {children}
-            </div>
-          </main>
-        </div>
-      </div>
-    )
+    return <PlatformShell>{children}</PlatformShell>
   } catch (e: any) {
-    if (e?.digest?.includes("NEXT_REDIRECT") || e?.message?.includes("NEXT_REDIRECT")) throw e; // Let Next.js handle redirects
+    if (e?.digest?.includes("NEXT_REDIRECT") || e?.message?.includes("NEXT_REDIRECT")) {
+      throw e
+    }
+    console.error("PlatformLayout error:", e)
 
     return (
-      <div className="p-8 bg-error/10 text-error border border-error/20 rounded-xl h-screen flex flex-col items-center justify-center">
-        <h2 className="font-bold text-lg mb-2">Error in Platform Layout</h2>
-        <pre className="whitespace-pre-wrap">{e.message}</pre>
-        <pre className="whitespace-pre-wrap text-sm mt-4">{e.stack}</pre>
+      <div className="p-8 bg-bg-secondary min-h-screen flex flex-col items-center justify-center">
+        <div className="max-w-md w-full p-6 rounded-xl bg-bg-primary border border-border shadow-soft text-center space-y-3">
+          <h2 className="font-bold text-lg text-text-primary">Unable to load Platform Admin</h2>
+          <p className="text-sm text-text-secondary">
+            An unexpected error occurred while initializing this workspace.
+          </p>
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors"
+          >
+            Return to Login
+          </Link>
+        </div>
       </div>
     )
   }

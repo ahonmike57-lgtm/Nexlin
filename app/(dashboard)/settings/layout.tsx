@@ -1,12 +1,12 @@
 "use client"
 
-import { ReactNode } from "react"
+import { ReactNode, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Palette, Globe, CreditCard, Link as LinkIcon, Building2,
   ShieldCheck, Users, Phone, Settings, Sparkles, Key, FileText,
-  Bot, Layers, Kanban, Server, PhoneCall
+  Bot, Layers, Kanban, Server, PhoneCall, ChevronDown
 } from "lucide-react"
 
 type SettingsNavGroup = {
@@ -69,51 +69,91 @@ const settingsGroups: SettingsNavGroup[] = [
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const allTabs = settingsGroups.flatMap((g) => g.items)
+  const activeTab =
+    allTabs.find((tab) => (tab.exact ? pathname === tab.href : pathname.startsWith(tab.href))) ||
+    allTabs[0]
+  const ActiveIcon = activeTab.icon
+
+  const renderNavGroups = (onSelect?: () => void) => (
+    <nav aria-label="Settings" className="space-y-6">
+      {settingsGroups.map((group) => (
+        <div key={group.title} className="space-y-1">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-text-secondary/70 px-3 mb-2">
+            {group.title}
+          </h3>
+          <div className="space-y-0.5">
+            {group.items.map((tab) => {
+              const isActive = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href)
+              const Icon = tab.icon
+
+              return (
+                <Link
+                  key={tab.id}
+                  href={tab.href}
+                  onClick={onSelect}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? "bg-primary text-white shadow-sm shadow-primary/25 font-bold"
+                      : "text-text-secondary hover:bg-bg-primary hover:text-text-primary"
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-text-secondary"}`} />
+                  <span className="truncate">{tab.label}</span>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  )
 
   return (
     <div className="h-full flex flex-col">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <p className="text-text-secondary mt-1">Manage your agency preferences, integrations, billing, and developer tools.</p>
+      <div className="mb-4 sm:mb-6">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Settings</h1>
+        <p className="text-sm sm:text-base text-text-secondary mt-1">
+          Manage your agency preferences, integrations, billing, and developer tools.
+        </p>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-8 flex-1 overflow-hidden">
-        {/* Categorized Navigation Sidebar */}
-        <div className="w-full lg:w-68 flex-shrink-0 lg:overflow-y-auto pr-3 custom-scrollbar">
-          <nav className="space-y-6">
-            {settingsGroups.map((group) => (
-              <div key={group.title} className="space-y-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-text-secondary/70 px-3 mb-2">
-                  {group.title}
-                </h3>
-                <div className="space-y-0.5">
-                  {group.items.map((tab) => {
-                    const isActive = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href)
-                    const Icon = tab.icon
+      {/* Mobile Collapsible Settings Navigation */}
+      <div className="lg:hidden mb-4">
+        <button
+          type="button"
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-bg-primary border border-border text-sm font-semibold text-text-primary shadow-sm"
+        >
+          <span className="flex items-center gap-2.5 truncate">
+            <ActiveIcon className="w-4 h-4 text-primary shrink-0" />
+            <span className="truncate">{activeTab.label}</span>
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-text-secondary shrink-0 transition-transform ${
+              mobileMenuOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
 
-                    return (
-                      <Link
-                        key={tab.id}
-                        href={tab.href}
-                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                          isActive
-                            ? "bg-primary text-white shadow-sm shadow-primary/25 font-bold"
-                            : "text-text-secondary hover:bg-bg-primary hover:text-text-primary"
-                        }`}
-                      >
-                        <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-text-secondary"}`} />
-                        <span>{tab.label}</span>
-                      </Link>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
+        {mobileMenuOpen && (
+          <div className="mt-2 p-3 rounded-xl bg-bg-primary border border-border shadow-lg max-h-[60vh] overflow-y-auto custom-scrollbar">
+            {renderNavGroups(() => setMobileMenuOpen(false))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-6 flex-1 lg:overflow-hidden min-h-0">
+        {/* Desktop Categorized Navigation Sidebar */}
+        <div className="hidden lg:block w-56 flex-shrink-0 lg:overflow-y-auto pr-2 custom-scrollbar">
+          {renderNavGroups()}
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto pb-12 pr-1 custom-scrollbar">
+        <div className="flex-1 min-w-0 lg:overflow-y-auto pb-12 pr-1 custom-scrollbar">
           {children}
         </div>
       </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { MessageSquare, X, Send, Sparkles, Loader2, Mail, Phone, ChevronLeft, Bot, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -39,6 +39,7 @@ export function OmniChatDrawer() {
   const [channelFilter, setChannelFilter] = useState<"all" | "sms" | "whatsapp" | "email">("all")
   const [replyText, setReplyText] = useState("")
   const [isAiGenerating, setIsAiGenerating] = useState(false)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const activeThread = threads.find((t) => t.id === activeThreadId)
   const unreadCount = threads.filter((t) => t.unread).length
@@ -50,31 +51,34 @@ export function OmniChatDrawer() {
   const loadConversations = useCallback(async () => {
     setIsLoadingThreads(true)
     try {
-      const data = await getConversations()
-      if (Array.isArray(data)) {
-        const mapped: ThreadItem[] = data.map((conv: any) => {
-          const lastMsg = conv.messages?.[0]
-          const contactName = conv.contact
-            ? `${conv.contact.firstName} ${conv.contact.lastName || ""}`.trim()
-            : "Unknown Lead"
-          
-          let timeDisplay = "Recently"
-          if (conv.updatedAt) {
-            const date = new Date(conv.updatedAt)
-            timeDisplay = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-          }
-
-          return {
-            id: conv.id,
-            contactName: contactName || "Visitor",
-            channel: (conv.channel || "whatsapp") as "sms" | "whatsapp" | "email",
-            lastMessage: lastMsg?.content || "Started a new conversation",
-            unread: lastMsg ? !lastMsg.isOutbound : false,
-            time: timeDisplay
-          }
-        })
-        setThreads(mapped)
+      const res: any = await getConversations()
+      if (res && res.success === false) {
+        console.error("Failed to load conversations:", res.error)
+        return
       }
+      const list = Array.isArray(res) ? res : res?.success && Array.isArray(res.data) ? res.data : []
+      const mapped: ThreadItem[] = list.map((conv: any) => {
+        const lastMsg = conv.messages?.[0]
+        const contactName = conv.contact
+          ? `${conv.contact.firstName} ${conv.contact.lastName || ""}`.trim()
+          : "Unknown Lead"
+
+        let timeDisplay = "Recently"
+        if (conv.updatedAt) {
+          const date = new Date(conv.updatedAt)
+          timeDisplay = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        }
+
+        return {
+          id: conv.id,
+          contactName: contactName || "Visitor",
+          channel: (conv.channel || "whatsapp") as "sms" | "whatsapp" | "email",
+          lastMessage: lastMsg?.content || "Started a new conversation",
+          unread: lastMsg ? !lastMsg.isOutbound : false,
+          time: timeDisplay
+        }
+      })
+      setThreads(mapped)
     } catch (e) {
       console.error("Failed to load conversations in OmniChatDrawer", e)
     } finally {
@@ -88,6 +92,19 @@ export function OmniChatDrawer() {
     }
   }, [isOpen, loadConversations])
 
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsOpen(false)
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [isOpen])
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+  }, [activeMessages])
+
   // Load messages when a thread is selected
   useEffect(() => {
     if (!activeThreadId) {
@@ -99,19 +116,18 @@ export function OmniChatDrawer() {
     setIsLoadingMessages(true)
 
     getMessages(activeThreadId)
-      .then((msgs: any) => {
+      .then((res: any) => {
         if (!isSubscribed) return
-        if (Array.isArray(msgs)) {
-          const formatted: MessageItem[] = msgs.map((m: any) => ({
-            id: m.id,
-            sender: m.isOutbound ? "You" : (activeThread?.contactName || "Contact"),
-            content: m.content,
-            isOutbound: m.isOutbound,
-            channel: activeThread?.channel || "whatsapp",
-            time: new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-          }))
-          setActiveMessages(formatted)
-        }
+        const list = Array.isArray(res) ? res : res?.success && Array.isArray(res.data) ? res.data : []
+        const formatted: MessageItem[] = list.map((m: any) => ({
+          id: m.id,
+          sender: m.isOutbound ? "You" : (activeThread?.contactName || "Contact"),
+          content: m.content,
+          isOutbound: m.isOutbound,
+          channel: activeThread?.channel || "whatsapp",
+          time: new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        }))
+        setActiveMessages(formatted)
       })
       .catch((err: any) => {
         console.error("Failed to fetch messages for thread", err)
@@ -131,19 +147,25 @@ export function OmniChatDrawer() {
     const pusherChan = pusher.subscribe(channelName)
 
     pusherChan.bind("new-message", (incoming: any) => {
+      const nextMsg: MessageItem = {
+        id: incoming.id,
+        sender: incoming.isOutbound ? "You" : (activeThread?.contactName || "Contact"),
+        content: incoming.content,
+        isOutbound: incoming.isOutbound,
+        channel: activeThread?.channel || "whatsapp",
+        time: new Date(incoming.createdAt || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      }
       setActiveMessages((prev) => {
         if (prev.some((m) => m.id === incoming.id)) return prev
-        return [
-          ...prev,
-          {
-            id: incoming.id,
-            sender: incoming.isOutbound ? "You" : (activeThread?.contactName || "Contact"),
-            content: incoming.content,
-            isOutbound: incoming.isOutbound,
-            channel: activeThread?.channel || "whatsapp",
-            time: new Date(incoming.createdAt || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        if (incoming.isOutbound) {
+          const tempIdx = prev.findIndex((m) => m.id.startsWith("temp-") && m.content === incoming.content)
+          if (tempIdx !== -1) {
+            const next = [...prev]
+            next[tempIdx] = nextMsg
+            return next
           }
-        ]
+        }
+        return [...prev, nextMsg]
       })
     })
 
@@ -181,7 +203,19 @@ export function OmniChatDrawer() {
     )
 
     try {
-      await sendMessage(activeThreadId, content, activeThread.channel, true)
+      const res: any = await sendMessage(activeThreadId, content, activeThread.channel, true)
+      if (res && res.success === false) {
+        throw new Error(res.error || "Failed to send message")
+      }
+      const savedId = res?.data?.id
+      if (savedId) {
+        setActiveMessages((prev) => {
+          if (prev.some((m) => m.id === savedId)) {
+            return prev.filter((m) => m.id !== tempId)
+          }
+          return prev.map((m) => (m.id === tempId ? { ...m, id: savedId } : m))
+        })
+      }
       toast.success(`Sent via ${activeThread.channel.toUpperCase()}`)
     } catch (err: any) {
       toast.error(err.message || "Failed to send message")
@@ -202,7 +236,7 @@ export function OmniChatDrawer() {
       )
 
       if (aiRes.success && aiRes.data) {
-        setReplyText(aiRes.data.replace(/["']/g, "").trim())
+        setReplyText(aiRes.data.trim().replace(/^["']+|["']+$/g, "").trim())
         toast.success("AI draft generated! ✨")
       }
     } catch {
@@ -226,15 +260,18 @@ export function OmniChatDrawer() {
   return (
     <>
       {/* Floating Trigger Dock Button */}
-      <div className="fixed bottom-6 right-6 z-40">
+      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
         <button
+          type="button"
           onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          aria-label="Toggle Omni-Inbox drawer"
           className="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-primary text-white shadow-xl hover:bg-primary/90 hover:scale-105 transition-all duration-200 border border-white/20 cursor-pointer"
         >
           <MessageSquare className="w-4 h-4" />
           <span className="text-xs font-semibold">Omni-Inbox</span>
           {unreadCount > 0 && (
-            <span className="w-5 h-5 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center animate-pulse">
+            <span className="w-5 h-5 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center animate-pulse">
               {unreadCount}
             </span>
           )}
@@ -243,13 +280,19 @@ export function OmniChatDrawer() {
 
       {/* Slide-Out Drawer Panel */}
       {isOpen && (
-        <div className="fixed bottom-20 right-6 z-50 w-96 max-w-[calc(100vw-3rem)] h-[540px] rounded-2xl bg-bg-primary border border-border shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-200">
+        <div
+          role="dialog"
+          aria-label="Omni-Inbox Quick-Reply"
+          className="fixed bottom-16 right-4 sm:bottom-20 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-96 h-[500px] sm:h-[540px] max-h-[calc(100vh-6rem)] rounded-2xl bg-bg-primary border border-border shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-200"
+        >
           {/* Header */}
           <div className="p-3.5 border-b border-border bg-bg-secondary/50 flex items-center justify-between">
             <div className="flex items-center gap-2">
               {activeThreadId && (
                 <button
+                  type="button"
                   onClick={() => setActiveThreadId(null)}
+                  aria-label="Back to conversation list"
                   className="p-1 rounded-lg hover:bg-bg-secondary text-text-secondary hover:text-text-primary mr-1 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -262,15 +305,19 @@ export function OmniChatDrawer() {
             </div>
             <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={loadConversations}
                 disabled={isLoadingThreads}
+                aria-label="Refresh conversations"
                 className="p-1 rounded-lg hover:bg-bg-secondary text-text-secondary hover:text-text-primary cursor-pointer disabled:opacity-50"
                 title="Refresh"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoadingThreads ? "animate-spin" : ""}`} />
               </button>
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
+                aria-label="Close Omni-Inbox drawer"
                 className="p-1 rounded-lg hover:bg-bg-secondary text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -373,12 +420,14 @@ export function OmniChatDrawer() {
                     </div>
                   ))
                 )}
+                <div ref={messagesEndRef} />
               </div>
 
               {/* Reply Box & AI Copilot Button */}
               <div className="p-3 border-t border-border bg-bg-secondary/40 space-y-2">
                 <div className="flex items-center justify-between">
                   <button
+                    type="button"
                     onClick={handleAiSuggestedReply}
                     disabled={isAiGenerating}
                     className="flex items-center gap-1 text-[11px] text-primary hover:underline font-medium disabled:opacity-50 cursor-pointer"
@@ -408,7 +457,13 @@ export function OmniChatDrawer() {
                     }}
                     className="text-xs h-9 bg-bg-primary"
                   />
-                  <Button size="sm" onClick={handleSendMessage} className="h-9 px-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSendMessage}
+                    aria-label="Send reply"
+                    className="h-9 px-3"
+                  >
                     <Send className="w-3.5 h-3.5" />
                   </Button>
                 </div>

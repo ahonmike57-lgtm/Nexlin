@@ -50,8 +50,20 @@
   --color-muted: var(--text-secondary);
   
   --color-border: var(--border-color);
-  
-  --font-sans: "Inter", "Plus Jakarta Sans", sans-serif;
+  --color-input: #CBD5E1;
+  --color-ring: var(--primary);
+  --color-destructive: var(--error);
+  --color-destructive-foreground: #FFFFFF;
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent: var(--bg-tertiary);
+  --color-accent-foreground: var(--text-primary);
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-100: #DBEAFE;
+  --color-primary-300: #93C5FD;
+  --color-primary-600: #1D4ED8;
+
+  --font-sans: var(--font-inter), var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-plus-jakarta-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   
   --shadow-soft: var(--shadow-soft);
   --radius-lg: var(--radius-lg);
