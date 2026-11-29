@@ -98,7 +98,7 @@ export default function FunnelsClient({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Funnels &amp; Websites</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Funnels &amp; Websites</h1>
           <p className="text-text-secondary">Build, publish, and manage conversion websites in one place.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -208,6 +208,7 @@ export default function FunnelsClient({
                         href={`/f/${funnel.subdomain}`}
                         target="_blank"
                         rel="noreferrer"
+                        aria-label={`Open live funnel ${funnel.name}`}
                         title="Open live funnel"
                         className="p-1.5 rounded-md text-text-secondary hover:text-primary hover:bg-bg-secondary"
                       >
@@ -218,6 +219,7 @@ export default function FunnelsClient({
                       type="button"
                       disabled={busyId === funnel.id}
                       onClick={() => handleDuplicate(funnel.id)}
+                      aria-label={`Duplicate ${funnel.name}`}
                       title="Duplicate funnel"
                       className="p-1.5 rounded-md text-text-secondary hover:text-primary hover:bg-bg-secondary"
                     >
@@ -227,6 +229,7 @@ export default function FunnelsClient({
                       type="button"
                       disabled={busyId === funnel.id}
                       onClick={() => handleDelete(funnel.id, funnel.name)}
+                      aria-label={`Delete ${funnel.name}`}
                       title="Delete funnel"
                       className="p-1.5 rounded-md text-text-secondary hover:text-error hover:bg-bg-secondary"
                     >
@@ -256,9 +259,11 @@ export default function FunnelsClient({
         })}
 
         {/* Create New Card */}
-        <div
+        <button
+          type="button"
+          disabled={isCreating}
           onClick={handleCreate}
-          className="h-full border-2 border-dashed border-border bg-bg-secondary/50 hover:bg-primary/5 hover:border-primary/50 transition-colors cursor-pointer group flex flex-col items-center justify-center p-6 min-h-[190px] rounded-xl"
+          className="h-full border-2 border-dashed border-border bg-bg-secondary/50 hover:bg-primary/5 hover:border-primary/50 transition-colors cursor-pointer group flex flex-col items-center justify-center p-6 min-h-[190px] rounded-xl text-center disabled:opacity-60"
         >
           <div className="w-12 h-12 rounded-full bg-bg-primary border border-border flex items-center justify-center mb-4 group-hover:scale-110 group-hover:border-primary/50 group-hover:text-primary transition-all">
             <Plus className="w-6 h-6" />
@@ -269,7 +274,7 @@ export default function FunnelsClient({
           <p className="text-sm text-text-secondary text-center mt-2 max-w-[200px]">
             Start blank or build multi-page funnels with AI
           </p>
-        </div>
+        </button>
       </div>
     </div>
   )

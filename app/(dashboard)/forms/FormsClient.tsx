@@ -15,7 +15,7 @@ import {
   Loader2,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import {
@@ -186,15 +186,15 @@ export default function FormsClient({
 
   return (
     <div className="space-y-6" data-agency-id={agencyId}>
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Forms &amp; Surveys</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Forms &amp; Surveys</h1>
           <p className="text-text-secondary text-sm">Create custom forms to capture leads and feedback.</p>
         </div>
 
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
           <DialogTrigger asChild>
-            <Button className="gap-2">
+            <Button type="button" className="gap-2">
               <Plus className="w-4 h-4" />
               Create Form
             </Button>
@@ -202,6 +202,9 @@ export default function FormsClient({
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Create New Form</DialogTitle>
+              <DialogDescription>
+                Give your form a name to open the builder and generate a shareable capture link.
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
@@ -242,7 +245,14 @@ export default function FormsClient({
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="-mr-2" disabled={isBusy}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Actions for ${form.name}`}
+                          className="-mr-2"
+                          disabled={isBusy}
+                        >
                           <MoreVertical className="w-4 h-4" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -305,6 +315,9 @@ export default function FormsClient({
               <DialogTitle>
                 {resultsForm ? `${resultsForm.name} — Submissions` : "Form Submissions"}
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                Review and export submissions recorded by this form.
+              </DialogDescription>
               <div className="flex items-center gap-2">
                 {resultsForm && (
                   <Button

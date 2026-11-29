@@ -20,7 +20,8 @@ import {
   User,
   Phone,
   ExternalLink,
-  ChevronDown
+  ChevronDown,
+  ChevronLeft
 } from "lucide-react"
 import {
   getMessages,
@@ -270,6 +271,7 @@ export default function ChatClient({
   const [newChannel, setNewChannel] = useState("sms")
   const [isCreating, setIsCreating] = useState(false)
   const [outboundChannel, setOutboundChannel] = useState<"sms" | "whatsapp" | "email">("sms")
+  const [mobileView, setMobileView] = useState<"list" | "thread">("list")
 
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -419,27 +421,47 @@ export default function ChatClient({
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary flex items-center gap-2.5">
-            <MessageSquare className="w-8 h-8 text-primary" /> Conversations & Omnichannel Inbox
+          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-text-primary flex items-center gap-2 sm:gap-2.5">
+            <MessageSquare className="w-6 h-6 sm:w-8 sm:h-8 text-primary shrink-0" /> Conversations &amp; Omnichannel Inbox
           </h1>
-          <p className="text-text-secondary text-sm mt-0.5">
+          <p className="text-text-secondary text-xs sm:text-sm mt-0.5">
             Unified multi-channel messaging thread across SMS, WhatsApp, and Email.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button onClick={() => setIsNewChatOpen(true)} className="bg-primary text-white" size="sm">
+          <Button type="button" onClick={() => setIsNewChatOpen(true)} className="bg-primary text-white" size="sm">
             <Plus className="w-4 h-4 mr-1.5" /> New Conversation
           </Button>
         </div>
       </div>
 
       {/* Main 3-Column Studio */}
-      <div className="h-[calc(100vh-12rem)] min-h-[500px] rounded-2xl border border-border bg-bg-primary overflow-hidden shadow-sm grid grid-cols-1 md:grid-cols-12">
-        {/* Left: Channels Rail (2 cols on md+) */}
-        <div className="md:col-span-3 border-r border-border bg-bg-secondary/30 flex flex-col p-3 gap-2 overflow-y-auto">
+      <div className="h-[calc(100vh-11rem)] sm:h-[calc(100vh-12rem)] min-h-[500px] rounded-2xl border border-border bg-bg-primary overflow-hidden shadow-sm flex flex-col md:grid md:grid-cols-12">
+        {/* Compact Mobile Channel Strip */}
+        <div className="flex md:hidden items-center gap-2 px-3 py-2 border-b border-border bg-bg-secondary/30 overflow-x-auto shrink-0">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-text-secondary shrink-0">SMS:</span>
+          <span className="text-[11px] font-medium text-text-primary shrink-0">{channels.sms.label}</span>
+          <button
+            type="button"
+            onClick={() => !channels.whatsapp.connected && setActiveModal("whatsapp")}
+            className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-bg-primary text-emerald-700 font-medium shrink-0"
+          >
+            WhatsApp: {channels.whatsapp.connected ? "Connected" : "Connect"}
+          </button>
+          <button
+            type="button"
+            onClick={() => !channels.email.connected && setActiveModal("email")}
+            className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-bg-primary text-amber-700 font-medium shrink-0"
+          >
+            Email: {channels.email.connected ? "Connected" : "Connect"}
+          </button>
+        </div>
+
+        {/* Left: Channels Rail (Desktop) */}
+        <div className="hidden md:flex md:col-span-3 border-r border-border bg-bg-secondary/30 flex-col p-3 gap-2 overflow-y-auto">
           <span className="text-[10px] font-bold tracking-wider uppercase text-text-secondary px-2 pt-1">
             Connected Channels
           </span>
@@ -514,7 +536,7 @@ export default function ChatClient({
         </div>
 
         {/* Middle: Conversation List (4 cols) */}
-        <div className="md:col-span-4 border-r border-border bg-bg-primary flex flex-col overflow-hidden">
+        <div className={`${mobileView === "thread" ? "hidden md:flex" : "flex"} flex-1 md:flex-none md:col-span-4 border-r border-border bg-bg-primary flex-col overflow-hidden`}>
           {/* Search Header */}
           <div className="p-3 border-b border-border bg-bg-secondary/20">
             <div className="relative">
@@ -535,6 +557,7 @@ export default function ChatClient({
                 <InboxIcon className="w-8 h-8 text-border mx-auto mb-2" />
                 <p className="text-xs font-semibold">No conversations yet</p>
                 <button
+                  type="button"
                   onClick={() => setIsNewChatOpen(true)}
                   className="mt-2 text-xs text-primary hover:underline font-bold"
                 >
@@ -553,7 +576,10 @@ export default function ChatClient({
                 return (
                   <div
                     key={c.id}
-                    onClick={() => setSelectedId(c.id)}
+                    onClick={() => {
+                      setSelectedId(c.id)
+                      setMobileView("thread")
+                    }}
                     className={`p-3.5 cursor-pointer transition-all flex items-start gap-3 ${
                       isActive
                         ? "bg-primary/10 border-l-4 border-l-primary"
@@ -578,22 +604,30 @@ export default function ChatClient({
         </div>
 
         {/* Right: Message Thread & Composer (5 cols) */}
-        <div className="md:col-span-5 flex flex-col bg-bg-primary overflow-hidden">
+        <div className={`${mobileView === "list" ? "hidden md:flex" : "flex"} flex-1 md:flex-none md:col-span-5 flex-col bg-bg-primary overflow-hidden`}>
           {selected ? (
             <>
               {/* Thread Header */}
-              <div className="p-4 border-b border-border bg-bg-secondary/20 flex items-center justify-between flex-shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+              <div className="p-3 sm:p-4 border-b border-border bg-bg-secondary/20 flex items-center justify-between flex-shrink-0 gap-2">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobileView("list")}
+                    aria-label="Back to conversations"
+                    className="md:hidden p-1.5 -ml-1 rounded-lg hover:bg-bg-secondary text-text-secondary hover:text-text-primary shrink-0"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
                     {(selected.contact?.firstName || "C").substring(0, 1).toUpperCase()}
                   </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-text-primary">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-sm text-text-primary truncate">
                       {selected.contact
                         ? `${selected.contact.firstName || ""} ${selected.contact.lastName || ""}`.trim() || "Contact"
                         : "Contact"}
                     </h3>
-                    <p className="text-[10px] font-mono text-text-secondary">
+                    <p className="text-[10px] font-mono text-text-secondary truncate">
                       {selected.contact?.phone || selected.contact?.email || selected.channel.toUpperCase()}
                     </p>
                   </div>

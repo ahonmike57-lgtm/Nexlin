@@ -31,12 +31,12 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
-import { uploadMediaFile, deleteMediaFile } from "@/app/actions/media"
+import { deleteMediaFile } from "@/app/actions/media"
 import { toast } from "sonner"
-import { format } from "date-fns"
 
 interface MediaItem {
   id: string
@@ -54,11 +54,11 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
   const [uploading, setUploading] = useState(false)
   const [previewFile, setPreviewFile] = useState<MediaItem | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = e.target.files
+  const uploadFiles = async (selectedFiles: FileList | File[]) => {
     if (!selectedFiles || selectedFiles.length === 0) return
 
     setUploading(true)
@@ -103,13 +103,18 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
     if (fileInputRef.current) fileInputRef.current.value = ""
   }
 
-  const readFileAsDataUrl = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result as string)
-      reader.onerror = error => reject(error)
-      reader.readAsDataURL(file)
-    })
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      await uploadFiles(e.target.files)
+    }
+  }
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setIsDragging(false)
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      await uploadFiles(e.dataTransfer.files)
+    }
   }
 
   const handleDelete = async (id: string) => {
@@ -130,11 +135,15 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
     }
   }
 
-  const handleCopyLink = (url: string, id: string) => {
-    navigator.clipboard.writeText(url)
-    setCopiedId(id)
-    toast.success("File URL copied to clipboard!")
-    setTimeout(() => setCopiedId(null), 2500)
+  const handleCopyLink = async (url: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedId(id)
+      toast.success("File URL copied to clipboard!")
+      setTimeout(() => setCopiedId(null), 2500)
+    } catch {
+      toast.error(`URL: ${url}`)
+    }
   }
 
   const formatFileSize = (bytes: number) => {
@@ -251,7 +260,17 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
       {filteredFiles.length === 0 ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="rounded-2xl border-2 border-dashed border-border bg-bg-primary p-12 text-center cursor-pointer hover:border-primary transition-colors"
+          onDragOver={(e) => {
+            e.preventDefault()
+            setIsDragging(true)
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          className={`rounded-2xl border-2 border-dashed p-12 text-center cursor-pointer transition-colors ${
+            isDragging
+              ? "border-primary bg-primary/5"
+              : "border-border bg-bg-primary hover:border-primary"
+          }`}
         >
           <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4 text-primary">
             <Upload className="w-7 h-7" />
@@ -293,10 +312,12 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
                   )}
 
                   {/* Hover Quick Action Overlay */}
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                  <div className="absolute inset-0 bg-black/40 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     <Button
+                      type="button"
                       size="icon"
                       variant="secondary"
+                      aria-label={`Preview ${file.name}`}
                       className="h-7 w-7 rounded-full bg-white/90 text-slate-800 hover:bg-white"
                       onClick={(e) => {
                         e.stopPropagation()
@@ -306,8 +327,10 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
                       <Eye className="w-3.5 h-3.5" />
                     </Button>
                     <Button
+                      type="button"
                       size="icon"
                       variant="secondary"
+                      aria-label={`Copy link for ${file.name}`}
                       className="h-7 w-7 rounded-full bg-white/90 text-slate-800 hover:bg-white"
                       onClick={(e) => {
                         e.stopPropagation()
@@ -328,7 +351,11 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
                     <span>{formatFileSize(file.size)}</span>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <button className="text-text-secondary hover:text-text-primary p-0.5">
+                        <button
+                          type="button"
+                          aria-label={`Actions for ${file.name}`}
+                          className="text-text-secondary hover:text-text-primary p-0.5"
+                        >
                           <MoreVertical className="w-3.5 h-3.5" />
                         </button>
                       </DropdownMenuTrigger>
@@ -358,6 +385,9 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
           <DialogContent className="sm:max-w-[700px]">
             <DialogHeader>
               <DialogTitle className="truncate">{previewFile.name}</DialogTitle>
+              <DialogDescription className="sr-only">
+                Preview uploaded media asset and copy its CDN link.
+              </DialogDescription>
             </DialogHeader>
 
             <div className="py-2 flex flex-col items-center justify-center max-h-[60vh] overflow-hidden">
