@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { pusherServer } from "@/lib/pusher"
 import { decryptConfig } from "@/lib/encryption"
+import { deliverMessage } from "@/lib/messaging"
 import { requireTenantAuth } from "@/lib/permissions"
 import { verifyApiKeyForAgency, verifySharedSecret, verifyTwilioWebhookRequest } from "@/lib/webhooks"
 
@@ -111,9 +112,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "Missed call text-back is not enabled for this agency." })
     }
 
-    // 2. Find or create the contact based on the phone number
+    // 2. Find or create the active contact based on the phone number
     let contact = await db.contact.findFirst({
-      where: { agencyId: targetAgencyId, phone: from }
+      where: { agencyId: targetAgencyId, phone: from, deletedAt: null }
     })
 
     if (!contact) {
@@ -134,6 +135,10 @@ export async function POST(req: Request) {
         createdAt: new Date(),
         read: false
       }).catch(() => {})
+    }
+
+    if (contact.dndEnabled) {
+      return NextResponse.json({ success: true, skipped: "dnd" })
     }
 
     // 3. Find or create the SMS conversation
@@ -157,15 +162,21 @@ export async function POST(req: Request) {
       })
     }
 
-    // 4. Create the automated outbound message (The Text-Back)
+    // 4. Actually dispatch outbound SMS via deliverMessage, then persist & notify
     const textBackMessage = agent?.missedCallMessage || agency?.missedCallMessage || "Hi, sorry we missed your call. How can we help?"
+    const delivery = await deliverMessage({
+      agencyId: targetAgencyId,
+      channel: "sms",
+      contact,
+      content: textBackMessage,
+    })
 
     await db.message.create({
       data: {
         conversationId: conversation.id,
         isOutbound: true,
         content: textBackMessage,
-        status: "delivered"
+        status: delivery.ok ? "delivered" : "failed"
       }
     })
 

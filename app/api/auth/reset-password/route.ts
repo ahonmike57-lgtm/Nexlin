@@ -6,6 +6,7 @@ import { checkRateLimitAsync } from "@/lib/rate-limit"
 
 const BCRYPT_ROUNDS = 12
 const MIN_PASSWORD_LENGTH = 8
+const MAX_PASSWORD_LENGTH = 128
 
 export async function POST(req: Request) {
   try {
@@ -30,9 +31,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Token and password are required" }, { status: 400 })
     }
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
       return NextResponse.json(
-        { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` },
+        { error: `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters` },
         { status: 400 }
       )
     }
@@ -40,9 +41,7 @@ export async function POST(req: Request) {
     const tokenHash = crypto.createHash("sha256").update(cleanToken).digest("hex")
 
     const verificationToken = await db.verificationToken.findFirst({
-      where: {
-        OR: [{ token: tokenHash }, { token: cleanToken }],
-      },
+      where: { token: tokenHash },
     })
 
     if (!verificationToken) {
@@ -58,13 +57,15 @@ export async function POST(req: Request) {
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS)
 
-    await db.user.update({
-      where: { email: verificationToken.identifier },
-      data: { passwordHash },
-    })
+    await db.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { email: verificationToken.identifier },
+        data: { passwordHash },
+      })
 
-    await db.verificationToken.deleteMany({
-      where: { identifier: verificationToken.identifier },
+      await tx.verificationToken.deleteMany({
+        where: { identifier: verificationToken.identifier },
+      })
     })
 
     return NextResponse.json({ success: true })

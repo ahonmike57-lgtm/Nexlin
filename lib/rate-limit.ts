@@ -7,17 +7,19 @@
 
 interface RateLimitRecord {
   timestamps: number[]
+  maxWindowMs: number
 }
 
 const MAX_STORE_KEYS = 10_000
 const rateLimitStore = new Map<string, RateLimitRecord>()
 
-// Cleanup stale rate limit records every 5 minutes without keeping the event loop alive
+// Cleanup stale rate limit records every 5 minutes without wiping longer active windows
 if (typeof setInterval !== "undefined") {
   const cleanupTimer = setInterval(() => {
     const now = Date.now()
     for (const [key, record] of rateLimitStore.entries()) {
-      record.timestamps = record.timestamps.filter((ts) => now - ts < 300000)
+      const retainMs = Math.max(300000, record.maxWindowMs || 300000)
+      record.timestamps = record.timestamps.filter((ts) => now - ts < retainMs)
       if (record.timestamps.length === 0) {
         rateLimitStore.delete(key)
       }
@@ -54,8 +56,10 @@ export function checkRateLimit(
         rateLimitStore.delete(oldestKey)
       }
     }
-    record = { timestamps: [] }
+    record = { timestamps: [], maxWindowMs: windowMs }
     rateLimitStore.set(identifier, record)
+  } else if (windowMs > record.maxWindowMs) {
+    record.maxWindowMs = windowMs
   }
 
   // Remove timestamps outside the sliding window

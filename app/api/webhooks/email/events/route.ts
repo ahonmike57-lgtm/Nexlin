@@ -83,59 +83,86 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 })
     }
 
-    const eventType = payload.type || payload.event || "email.bounced"
+    const eventType = String(payload.type || payload.event || "email.bounced")
     const data = payload.data || payload
 
     const email = data.to?.[0] || data.email || data.recipient
-    const reason = eventType.includes("complaint") ? "complaint" :
-                   eventType.includes("unsubscribe") ? "unsubscribe" : "hard_bounce"
+    const reason = eventType.includes("complaint")
+      ? "complaint"
+      : eventType.includes("unsubscribe")
+        ? "unsubscribe"
+        : "hard_bounce"
 
-    if (!email) {
+    if (!email || typeof email !== "string") {
       return NextResponse.json({ error: "No target email in payload" }, { status: 400 })
     }
 
     const cleanEmail = email.trim().toLowerCase()
+    const scopedAgencyIdRaw =
+      data?.tags?.agencyId ||
+      data?.metadata?.agencyId ||
+      payload?.agencyId ||
+      null
+    const scopedAgencyId =
+      typeof scopedAgencyIdRaw === "string" && scopedAgencyIdRaw.trim()
+        ? scopedAgencyIdRaw.trim()
+        : null
 
-    // 1. Locate contact by email
+    // Never allow single-tenant unsubscribes to suppress a contact across unrelated agencies
+    if (reason === "unsubscribe" && !scopedAgencyId) {
+      return NextResponse.json({
+        success: true,
+        skipped: "missing_agency_scope_for_unsubscribe",
+      })
+    }
+
+    // 1. Locate active contacts matching email (and agencyId when present)
     const contacts = await db.contact.findMany({
-      where: { email: cleanEmail }
+      where: {
+        email: cleanEmail,
+        deletedAt: null,
+        ...(scopedAgencyId ? { agencyId: scopedAgencyId } : {}),
+      },
+      take: 100,
     })
 
     for (const contact of contacts) {
       // 2. Mark contact email as suppressed
       await db.contact.update({
         where: { id: contact.id },
-        data: { emailSuppressed: true }
+        data: { emailSuppressed: true },
       })
 
       // 3. Add to agency suppression list
-      await db.suppressionList.upsert({
-        where: {
-          agencyId_email: {
+      await db.suppressionList
+        .upsert({
+          where: {
+            agencyId_email: {
+              agencyId: contact.agencyId,
+              email: cleanEmail,
+            },
+          },
+          create: {
             agencyId: contact.agencyId,
-            email: cleanEmail
-          }
-        },
-        create: {
-          agencyId: contact.agencyId,
-          email: cleanEmail,
-          reason
-        },
-        update: { reason }
-      }).catch(() => {})
+            email: cleanEmail,
+            reason,
+          },
+          update: { reason },
+        })
+        .catch(() => {})
     }
 
     await logWebhookDelivery({
       event: eventType,
       payload,
       statusCode: 200,
-      agencyId: contacts[0]?.agencyId
+      agencyId: scopedAgencyId || contacts[0]?.agencyId,
     }).catch(() => {})
 
     console.log(`[Email Deliverability] Suppressed email ${cleanEmail} due to ${reason}`)
     return NextResponse.json({ success: true, suppressedEmail: cleanEmail, reason })
   } catch (error: any) {
     console.error("[Email Webhook Error]:", error)
-    return NextResponse.json({ error: error.message || "Failed to process email event" }, { status: 500 })
+    return NextResponse.json({ error: "Failed to process email event" }, { status: 500 })
   }
 }

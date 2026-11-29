@@ -4,7 +4,8 @@ import GithubProvider from "next-auth/providers/github"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { db } from "@/lib/db"
 import { decryptConfig } from "@/lib/encryption"
-import { checkRateLimit } from "@/lib/rate-limit"
+import { logImpersonationEnd, logImpersonationStart } from "@/lib/permissions"
+import { checkRateLimitAsync } from "@/lib/rate-limit"
 import { verifyTotpCode } from "@/lib/totp"
 import bcrypt from "bcryptjs"
 
@@ -46,9 +47,9 @@ export const authOptions: NextAuthOptions = {
         }
         
         const cleanEmail = credentials.email.trim().toLowerCase()
-        const cleanPassword = credentials.password.trim()
+        const cleanPassword = credentials.password
 
-        const rateLimit = checkRateLimit(`login:${cleanEmail}`, {
+        const rateLimit = await checkRateLimitAsync(`login:${cleanEmail}`, {
           maxRequests: 10,
           windowSeconds: 900,
         })
@@ -152,6 +153,32 @@ export const authOptions: NextAuthOptions = {
     strategy: "jwt",
   },
   callbacks: {
+    async signIn({ user, account, profile }) {
+      if (account && (account.provider === "google" || account.provider === "github")) {
+        if (
+          account.provider === "google" &&
+          profile &&
+          "email_verified" in profile &&
+          (profile as { email_verified?: boolean }).email_verified === false
+        ) {
+          return false
+        }
+
+        const cleanEmail = user?.email?.trim().toLowerCase()
+        if (!cleanEmail) return false
+
+        const existingUser = await db.user.findUnique({
+          where: { email: cleanEmail },
+          select: { id: true, twoFactorEnabled: true },
+        })
+
+        // Prevent OAuth login from silently bypassing configured 2FA
+        if (existingUser?.twoFactorEnabled) {
+          return "/login?error=2FA_OAUTH_BLOCKED"
+        }
+      }
+      return true
+    },
     async jwt({ token, user, account, trigger, session }) {
       if (account && (account.provider === "google" || account.provider === "github") && user?.email) {
         const cleanEmail = user.email.trim().toLowerCase()
@@ -195,12 +222,21 @@ export const authOptions: NextAuthOptions = {
       // Impersonation Support (start & stop)
       if (trigger === "update" && session && "impersonateAgencyId" in session) {
         if (session.impersonateAgencyId === null) {
+          if (typeof token.impersonationLogId === "string") {
+            await logImpersonationEnd(token.impersonationLogId)
+          }
           token.agencyId = undefined
           token.isImpersonating = false
-        } else if (typeof session.impersonateAgencyId === "string" && token.isPlatformAdmin && token.sub) {
+          token.impersonationLogId = undefined
+        } else if (
+          typeof session.impersonateAgencyId === "string" &&
+          token.isPlatformAdmin &&
+          token.sub &&
+          !token.isImpersonating
+        ) {
           const admin = await db.platformAdmin.findUnique({
             where: { id: token.sub },
-            select: { status: true, role: true }
+            select: { status: true, role: true, email: true }
           })
           if (admin && admin.status === "active" && ["owner", "developer", "support"].includes(admin.role)) {
             const targetAgency = await db.agency.findUnique({
@@ -208,8 +244,16 @@ export const authOptions: NextAuthOptions = {
               select: { id: true }
             })
             if (targetAgency) {
+              const log = await logImpersonationStart({
+                adminId: token.sub,
+                adminEmail: admin.email || String(token.email || ""),
+                adminRole: admin.role,
+                agencyId: targetAgency.id,
+                reason: "Platform admin session impersonation",
+              })
               token.agencyId = targetAgency.id
               token.isImpersonating = true
+              token.impersonationLogId = log?.id
             }
           }
         }

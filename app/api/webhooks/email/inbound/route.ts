@@ -75,15 +75,28 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Target agency could not be resolved" }, { status: 404 })
       }
 
-      const targetAgency = await db.agency.findFirst({
-        where: {
-          OR: [
-            { customDomain: { equals: toDomain, mode: "insensitive" } },
-            { subdomain: { equals: toLocal, mode: "insensitive" } }
-          ]
-        },
-        select: { id: true }
+      let targetAgency = await db.agency.findFirst({
+        where: { customDomain: { equals: toDomain, mode: "insensitive" } },
+        select: { id: true },
       })
+
+      if (!targetAgency) {
+        const inboundBaseDomain = (
+          process.env.INBOUND_EMAIL_DOMAIN ||
+          process.env.NEXT_PUBLIC_ROOT_DOMAIN ||
+          ""
+        )
+          .trim()
+          .toLowerCase()
+          .replace(/:\d+$/, "")
+
+        if (inboundBaseDomain && (toDomain === inboundBaseDomain || toDomain.endsWith(`.${inboundBaseDomain}`))) {
+          targetAgency = await db.agency.findFirst({
+            where: { subdomain: { equals: toLocal, mode: "insensitive" } },
+            select: { id: true },
+          })
+        }
+      }
 
       if (!targetAgency) {
         return NextResponse.json({ error: "No matching agency for recipient address" }, { status: 404 })
@@ -170,8 +183,8 @@ export async function POST(req: NextRequest) {
     })
 
     return NextResponse.json({ success: true, messageId: message.id, contactId: contact.id })
-  } catch (error: any) {
+  } catch (error) {
     console.error("Inbound email webhook error:", error)
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 })
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 }

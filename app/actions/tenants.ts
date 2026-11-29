@@ -153,53 +153,66 @@ export async function reassignTenantAdmin(data: {
     }
 
     const agency = await db.agency.findUnique({
-      where: { id: data.agencyId }
+      where: { id: data.agencyId },
     })
 
     if (!agency) {
       return { success: false, error: "Tenant agency not found." }
     }
 
-    // 1. Audit Log Break-Glass Action
-    await db.impersonationLog.create({
-      data: {
-        adminId: auth.admin.id,
-        adminEmail: auth.admin.email,
-        adminRole: auth.role,
-        agencyId: agency.id,
-        reason: `[BREAK-GLASS ADMIN REASSIGNMENT] Reassigned owner to ${cleanEmail}. Justification: ${data.reason.trim()}`
+    const existingUser = await db.user.findUnique({
+      where: { email: cleanEmail },
+      select: { id: true, agencyId: true, name: true },
+    })
+
+    if (existingUser && existingUser.agencyId && existingUser.agencyId !== agency.id) {
+      return {
+        success: false,
+        error: "This email already belongs to another agency workspace.",
+      }
+    }
+
+    await db.$transaction(async (tx) => {
+      await tx.impersonationLog.create({
+        data: {
+          adminId: auth.admin.id,
+          adminEmail: auth.admin.email,
+          adminRole: auth.role,
+          agencyId: agency.id,
+          reason: `[BREAK-GLASS ADMIN REASSIGNMENT] Reassigned owner to ${cleanEmail}. Justification: ${data.reason.trim()}`,
+        },
+      })
+
+      await tx.user.updateMany({
+        where: { agencyId: agency.id, role: "Agency Owner" },
+        data: { role: "Agency Admin" },
+      })
+
+      if (existingUser) {
+        await tx.user.update({
+          where: { id: existingUser.id },
+          data: {
+            agencyId: agency.id,
+            role: "Agency Owner",
+            name: data.newAdminName.trim() || existingUser.name,
+          },
+        })
+      } else {
+        await tx.user.create({
+          data: {
+            email: cleanEmail,
+            name: data.newAdminName.trim() || "Agency Owner",
+            role: "Agency Owner",
+            agencyId: agency.id,
+          },
+        })
       }
     })
 
-    // 2. Check if user already exists for this email
-    const user = await db.user.findUnique({ where: { email: cleanEmail } })
-
-    if (user) {
-      // Elevate existing user to Agency Owner and link to this tenant agency
-      await db.user.update({
-        where: { id: user.id },
-        data: {
-          agencyId: agency.id,
-          role: "Agency Owner",
-          name: data.newAdminName.trim() || user.name
-        }
-      })
-    } else {
-      // Create new Agency Owner user
-      await db.user.create({
-        data: {
-          email: cleanEmail,
-          name: data.newAdminName.trim() || "Agency Owner",
-          role: "Agency Owner",
-          agencyId: agency.id
-        }
-      })
-    }
-
     revalidatePath("/platform/tenants")
     return { success: true }
-  } catch (error: any) {
+  } catch (error) {
     console.error("Reassign tenant admin error:", error)
-    return { success: false, error: error.message || "Failed to reassign tenant admin" }
+    return { success: false, error: "Failed to reassign tenant admin" }
   }
 }

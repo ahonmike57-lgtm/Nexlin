@@ -142,16 +142,29 @@ export const getMessages = withAgency(async ({ db }, conversationId: string) => 
   return messages
 })
 
+const ALLOWED_CHAT_CHANNELS = new Set<Channel>(["whatsapp", "sms", "email"])
+
 export const sendMessage = withAgency(
   async (
     { db, agencyId },
     conversationId: string,
     content: string,
     channelOrIsOutbound?: Channel | boolean,
-    isOutboundFlag?: boolean
+    _isOutboundFlag?: boolean
   ) => {
-    const isOutbound = typeof channelOrIsOutbound === "boolean" ? channelOrIsOutbound : (isOutboundFlag ?? true)
-    const channelOverride = typeof channelOrIsOutbound === "string" ? channelOrIsOutbound : undefined
+    const cleanContent = typeof content === "string" ? content.trim() : ""
+    if (!cleanContent) {
+      throw new Error("Message content is required")
+    }
+
+    // Clients calling sendMessage may only dispatch outbound replies (never spoof inbound customer messages)
+    const isOutbound = true
+    const rawChannelOverride =
+      typeof channelOrIsOutbound === "string" ? channelOrIsOutbound : undefined
+    if (rawChannelOverride && !ALLOWED_CHAT_CHANNELS.has(rawChannelOverride)) {
+      throw new Error("Unsupported messaging channel")
+    }
+    const channelOverride = rawChannelOverride
 
     const conv = await db.conversation.findFirst({
       where: { id: conversationId },
@@ -164,24 +177,21 @@ export const sendMessage = withAgency(
 
     const channelTag = (channelOverride || conv.channel || "whatsapp") as Channel
 
-    // Perform real delivery if outbound
-    if (isOutbound) {
-      const delivery = await deliverMessage({
-        agencyId,
-        channel: channelTag,
-        contact: conv.contact,
-        content
-      })
+    const delivery = await deliverMessage({
+      agencyId,
+      channel: channelTag,
+      contact: conv.contact,
+      content: cleanContent,
+    })
 
-      if (!delivery.ok) {
-        throw new Error(delivery.error || "Message delivery failed")
-      }
+    if (!delivery.ok) {
+      throw new Error(delivery.error || "Message delivery failed")
     }
 
     const message = await db.message.create({
       data: {
         conversationId,
-        content,
+        content: cleanContent,
         isOutbound,
         status: "delivered"
       }
@@ -207,20 +217,9 @@ export const sendMessage = withAgency(
 
     revalidatePath("/chat")
 
-    // --- AI AUTO-RESPONDER LOGIC ---
-    if (!isOutbound && conv?.aiAutoReply) {
-      try {
-        const aiRes = await generateAiReply("chat", conversationId)
-        if (aiRes.success && aiRes.data) {
-          await sendMessage(conversationId, aiRes.data, channelTag, true)
-        }
-      } catch (err) {
-        console.error("AI AutoReply Error:", err)
-      }
-    }
-
     return message
-  }
+  },
+  { role: "member" }
 )
 
 export const createConversation = withAgency(

@@ -3,7 +3,7 @@
 import crypto from "crypto"
 import { db } from "@/lib/db"
 import { requirePlatformAuth } from "@/lib/permissions"
-import { checkRateLimit } from "@/lib/rate-limit"
+import { checkRateLimitAsync } from "@/lib/rate-limit"
 import { revalidatePath } from "next/cache"
 import bcrypt from "bcryptjs"
 
@@ -97,7 +97,7 @@ async function verifyAdminInviteInternal(emailInput: string, codeInput: string) 
     return { success: false as const, error: "Email and verification code are required." }
   }
 
-  const rateLimit = checkRateLimit(`admin-invite-verify:${email}`, {
+  const rateLimit = await checkRateLimitAsync(`admin-invite-verify:${email}`, {
     maxRequests: 5,
     windowSeconds: 900,
   })

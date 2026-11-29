@@ -31,25 +31,34 @@ export async function POST(req: Request) {
         console.log(`[Paystack Webhook Idempotency] Event ${eventId} already processed. Returning cached success.`)
         return NextResponse.json({ received: true, deduplicated: true }, { status: 200 })
       }
-
-      await db.processedEvent.create({
-        data: { eventId, source: "paystack" }
-      }).catch(() => {})
     }
 
     switch (event.event) {
       case "charge.success": {
         const data = event.data
-        const agencyId = data.metadata?.agencyId
-        if (agencyId) {
-          const existing = await db.subscription.findFirst({ where: { agencyId } })
+        const agencyId = data?.metadata?.agencyId
+        if (typeof agencyId === "string" && agencyId.trim()) {
+          const agency = await db.agency.findUnique({
+            where: { id: agencyId.trim() },
+            select: { id: true }
+          })
+          if (!agency) break
+
+          const subscriptionCode =
+            data.subscription_code || data.plan_object?.plan_code || data.reference || null
+          const customerEmail =
+            typeof data.customer?.email === "string"
+              ? data.customer.email.trim().toLowerCase()
+              : null
+
+          const existing = await db.subscription.findFirst({ where: { agencyId: agency.id } })
           if (existing) {
             await db.subscription.update({
               where: { id: existing.id },
               data: {
                 status: "active",
-                paystackCode: data.reference,
-                paystackEmail: data.customer?.email,
+                paystackCode: subscriptionCode,
+                paystackEmail: customerEmail,
                 currentPeriodStart: new Date(),
                 currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
               }
@@ -57,32 +66,64 @@ export async function POST(req: Request) {
           } else {
             await db.subscription.create({
               data: {
-                agencyId,
+                agencyId: agency.id,
                 paymentProcessor: "paystack",
-                paystackCode: data.reference,
-                paystackEmail: data.customer?.email,
+                paystackCode: subscriptionCode,
+                paystackEmail: customerEmail,
                 status: "active",
                 currentPeriodStart: new Date(),
                 currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
               }
             })
           }
-          console.log(`[Paystack] Subscription activated for agency: ${agencyId}`)
+
+          await db.agency.update({
+            where: { id: agency.id },
+            data: { status: "active" },
+          }).catch(() => {})
+
+          console.log(`[Paystack] Subscription activated for agency: ${agency.id}`)
         }
         break
       }
       case "subscription.disable": {
-        const sub = await db.subscription.findFirst({
-          where: { paystackCode: event.data.subscription_code }
-        })
+        const subscriptionCode = typeof event.data?.subscription_code === "string"
+          ? event.data.subscription_code.trim()
+          : ""
+        const customerEmail = typeof event.data?.customer?.email === "string"
+          ? event.data.customer.email.trim().toLowerCase()
+          : ""
+
+        const sub = subscriptionCode || customerEmail
+          ? await db.subscription.findFirst({
+              where: {
+                paymentProcessor: "paystack",
+                OR: [
+                  ...(subscriptionCode ? [{ paystackCode: subscriptionCode }] : []),
+                  ...(customerEmail ? [{ paystackEmail: customerEmail }] : []),
+                ],
+              },
+            })
+          : null
+
         if (sub) {
           await db.subscription.update({ where: { id: sub.id }, data: { status: "cancelled" } })
+          await db.agency.update({
+            where: { id: sub.agencyId },
+            data: { status: "past_due" },
+          }).catch(() => {})
           console.log(`[Paystack] Subscription cancelled for: ${sub.agencyId}`)
         }
         break
       }
       default:
         console.log(`[Paystack] Unhandled event type: ${event.event}`)
+    }
+
+    if (eventId) {
+      await db.processedEvent.create({
+        data: { eventId, source: "paystack" }
+      }).catch(() => {})
     }
 
     return new NextResponse(null, { status: 200 })

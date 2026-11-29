@@ -1,11 +1,14 @@
 import crypto from "crypto"
 
 const BASE32_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+const MIN_SECRET_BYTES = 10
 
 /**
  * Compute TOTP token for given Base32 secret and 30-second time step (RFC 6238 HMAC-SHA1)
  */
 export function computeTotp(secret: string, timeStep: number): string {
+  if (!secret || typeof secret !== "string") return ""
+
   let bits = ""
   for (let i = 0; i < secret.length; i++) {
     const val = BASE32_CHARS.indexOf(secret.charAt(i).toUpperCase())
@@ -16,6 +19,11 @@ export function computeTotp(secret: string, timeStep: number): string {
   for (let i = 0; i + 8 <= bits.length; i += 8) {
     bytes.push(parseInt(bits.substring(i, i + 8), 2))
   }
+
+  if (bytes.length < MIN_SECRET_BYTES) {
+    return ""
+  }
+
   const key = Buffer.from(bytes)
 
   const timeBuffer = Buffer.alloc(8)
@@ -43,6 +51,7 @@ export function verifyTotpCode(secret: string, token: string): boolean {
   for (let stepOffset = -1; stepOffset <= 1; stepOffset++) {
     const expected = computeTotp(secret, currentStep + stepOffset)
     if (
+      expected &&
       expected.length === clean.length &&
       crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(clean))
     ) {

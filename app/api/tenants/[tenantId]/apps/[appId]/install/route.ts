@@ -63,7 +63,7 @@ export async function POST(
         agencyId: tenantId,
         appId: appId,
         config: encryptedConfig,
-        installedBy: actorId,
+        installedBy: isAuthorizedTenantAdmin ? actorId : null,
         status: "active",
       },
     })

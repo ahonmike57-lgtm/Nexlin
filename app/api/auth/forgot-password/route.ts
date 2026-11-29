@@ -80,7 +80,7 @@ export async function POST(req: Request) {
     const resetLink = `${appUrl}/reset-password?token=${encodeURIComponent(rawToken)}`
     const resend = new Resend(resendKey)
 
-    await resend.emails.send({
+    const sendRes = await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || "Nexlin <onboarding@resend.dev>",
       to: cleanEmail,
       subject: "Reset your Nexlin password",
@@ -96,6 +96,11 @@ export async function POST(req: Request) {
         </div>
       `,
     })
+
+    if (sendRes && typeof sendRes === "object" && "error" in sendRes && sendRes.error) {
+      console.error("Resend forgot-password delivery error:", sendRes.error)
+      return NextResponse.json({ error: "Failed to dispatch reset email" }, { status: 502 })
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {

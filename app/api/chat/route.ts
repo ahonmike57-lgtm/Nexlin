@@ -3,18 +3,18 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { streamText } from 'ai'
 import { db } from '@/lib/db'
 import { requireTenantAuth } from '@/lib/permissions'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimitAsync } from '@/lib/rate-limit'
 
 // Allow streaming responses up to 30 seconds
 export const maxDuration = 30
 
 export async function POST(req: Request) {
-  const auth = await requireTenantAuth("user")
+  const auth = await requireTenantAuth("member")
   if (!auth.authorized || !auth.agencyId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  const rateLimit = checkRateLimit(`ai-chat:${auth.userId}`, { maxRequests: 30, windowSeconds: 60 })
+  const rateLimit = await checkRateLimitAsync(`ai-chat:${auth.userId}`, { maxRequests: 30, windowSeconds: 60 })
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { error: "Too many AI chat requests" },
@@ -29,16 +29,16 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({}))
   const { messages, contactId } = body || {}
-  if (!Array.isArray(messages)) {
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
     return NextResponse.json({ error: "Invalid messages payload" }, { status: 400 })
   }
 
-  // Fetch the contact context if provided (strictly scoped to caller's agency)
+  // Fetch the contact context if provided (strictly scoped to caller's agency & active contacts)
   let systemPrompt = "You are a helpful AI assistant for Nexlin CRM."
-  
+
   if (typeof contactId === "string" && contactId.trim()) {
     const contact = await db.contact.findFirst({
-      where: { id: contactId.trim(), agencyId: auth.agencyId },
+      where: { id: contactId.trim(), agencyId: auth.agencyId, deletedAt: null },
       include: { agency: true }
     })
     

@@ -23,7 +23,7 @@ export async function getCurrentPlatformAdmin() {
  * 1. Global Revenue & SaaS Subscription Metrics (Access: Owner only)
  */
 export async function getPlatformRevenueMetrics() {
-  const auth = await requirePlatformAuth(["owner", "developer"])
+  const auth = await requirePlatformAuth(["owner"])
   if (!auth.authorized) {
     return { success: false, error: auth.error }
   }

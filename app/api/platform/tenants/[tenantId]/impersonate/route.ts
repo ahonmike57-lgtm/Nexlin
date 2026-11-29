@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { requirePlatformAuth } from "@/lib/permissions"
+import { logImpersonationStart, requirePlatformAuth } from "@/lib/permissions"
 import { NextResponse } from "next/server"
 
 export async function POST(
@@ -21,17 +21,23 @@ export async function POST(
       return NextResponse.json({ error: "Tenant not found" }, { status: 404 })
     }
 
-    await db.auditLog.create({
-      data: {
-        userId: auth.admin.id,
-        action: "IMPERSONATE",
-        entity: "Tenant",
-        entityId: tenant.id,
-        details: JSON.stringify({ adminRole: auth.role }),
-      },
+    const forwarded = req.headers.get("x-forwarded-for")
+    const ipAddress = forwarded ? forwarded.split(",")[0].trim() : undefined
+
+    const log = await logImpersonationStart({
+      adminId: auth.admin.id,
+      adminEmail: auth.admin.email,
+      adminRole: auth.role,
+      agencyId: tenant.id,
+      reason: "Platform admin impersonation authorized via API",
+      ipAddress,
     })
 
-    return NextResponse.json({ success: true, message: "Impersonation authorized" })
+    return NextResponse.json({
+      success: true,
+      logId: log?.id || null,
+      message: "Impersonation authorized",
+    })
   } catch (error: any) {
     console.error("Impersonation error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

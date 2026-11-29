@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { checkRateLimit } from "@/lib/rate-limit"
+import { checkRateLimitAsync } from "@/lib/rate-limit"
 import bcrypt from "bcryptjs"
 
 const BCRYPT_ROUNDS = 12
@@ -26,7 +26,7 @@ export async function registerUser(data: {
       return { success: false, error: "Please enter a valid email address" }
     }
 
-    const rateLimit = checkRateLimit(`register:${email}`, {
+    const rateLimit = await checkRateLimitAsync(`register:${email}`, {
       maxRequests: 5,
       windowSeconds: 900,
     })
@@ -34,10 +34,10 @@ export async function registerUser(data: {
       return { success: false, error: "Too many registration attempts. Please try again later." }
     }
 
-    if (data.password.length < MIN_PASSWORD_LENGTH) {
+    if (data.password.length < MIN_PASSWORD_LENGTH || data.password.length > 128) {
       return {
         success: false,
-        error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+        error: `Password must be between ${MIN_PASSWORD_LENGTH} and 128 characters`,
       }
     }
 

@@ -52,9 +52,9 @@ export async function POST(req: Request) {
 
       if (voiceAgent?.missedCallEnabled) {
         const smsText = voiceAgent.missedCallMessage || `Hi! Sorry we missed your call to ${agencyName}. How can we assist you today?`;
-        
+
         let contact = await db.contact.findFirst({
-          where: { agencyId: agency.id, phone: from }
+          where: { agencyId: agency.id, phone: from, deletedAt: null }
         });
 
         if (!contact) {
@@ -70,13 +70,18 @@ export async function POST(req: Request) {
           });
         }
 
-        // Dispatch instant text-back
-        deliverMessage({
-          agencyId: agency.id,
-          channel: 'sms',
-          contact,
-          content: smsText
-        }).catch(err => console.error('[Voice Incoming] Text-back dispatch error:', err));
+        // Honor TCPA DND opt-out & await dispatch with timeout guard so serverless doesn't drop SMS
+        if (!contact.dndEnabled) {
+          await Promise.race([
+            deliverMessage({
+              agencyId: agency.id,
+              channel: 'sms',
+              contact,
+              content: smsText
+            }),
+            new Promise((resolve) => setTimeout(resolve, 4000))
+          ]).catch(err => console.error('[Voice Incoming] Text-back dispatch error:', err));
+        }
       }
     }
 
