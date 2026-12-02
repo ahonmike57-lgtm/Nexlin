@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Plus, BookOpen, Trash2, Globe, FileText, Loader2, Sparkles } from "lucide-react"
 import { generateAiReply } from "@/app/actions/ai"
 import { toast } from "sonner"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import Link from "next/link"
 
 export default function BlogsPage() {
@@ -113,6 +113,9 @@ export default function BlogsPage() {
               <DialogTitle className="flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-primary" /> New Article Draft
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                Draft and publish a new CMS blog article.
+              </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={handleSubmit} className="space-y-4 py-2">

@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { BarChart3, TrendingUp, DollarSign, MousePointerClick, Eye, Plus } from "lucide-react"
 import { createAdCampaign } from "@/app/actions/ads"
@@ -70,7 +70,10 @@ export default function AdsClient({ initialCampaigns, agencyId }: { initialCampa
             <Button><Plus className="w-4 h-4 mr-2" /> New Campaign</Button>
           </DialogTrigger>
           <DialogContent className="max-w-md">
-            <DialogHeader><DialogTitle>Create Ad Campaign</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Create Ad Campaign</DialogTitle>
+              <DialogDescription className="sr-only">Configure platform, campaign name, budget, and spend.</DialogDescription>
+            </DialogHeader>
             <div className="space-y-4 mt-2">
               <div className="space-y-1">
                 <label className="text-sm font-medium">Campaign Name</label>

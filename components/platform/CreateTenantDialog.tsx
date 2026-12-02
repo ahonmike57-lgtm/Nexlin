@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -68,6 +69,9 @@ export function CreateTenantDialog({ isOwner }: { isOwner: boolean }) {
           <DialogTitle className="flex items-center gap-2">
             <Building className="w-5 h-5 text-primary" /> Add New Tenant Agency
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Provision a new tenant agency workspace and owner account.
+          </DialogDescription>
         </DialogHeader>
 
         {tempPassword ? (

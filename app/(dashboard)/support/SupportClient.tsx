@@ -37,6 +37,7 @@ import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -288,6 +289,9 @@ export default function SupportClient({
             <DialogContent className="sm:max-w-[580px]">
               <DialogHeader>
                 <DialogTitle>Create Customer Support Ticket</DialogTitle>
+                <DialogDescription className="sr-only">
+                  Log a new support ticket and assign priority or contact.
+                </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-4 py-3">

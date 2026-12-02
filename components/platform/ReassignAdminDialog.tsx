@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -61,6 +62,9 @@ export function ReassignAdminDialog({ agencyId, tenantName }: { agencyId: string
           <DialogTitle className="flex items-center gap-2 text-amber-700">
             <ShieldAlert className="w-5 h-5 text-amber-600" /> Break-Glass Admin Reassignment
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Transfer primary agency ownership and log the break-glass audit entry.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">

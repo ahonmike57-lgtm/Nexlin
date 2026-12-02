@@ -120,12 +120,6 @@ export default function MediaClient({ initialFiles, agencyId }: { initialFiles: 
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this media asset?")) return
 
-    if (id.startsWith("mock-")) {
-      setFiles(files.filter(f => f.id !== id))
-      toast.success("File deleted")
-      return
-    }
-
     const res = await deleteMediaFile(id)
     if (res.success) {
       setFiles(files.filter(f => f.id !== id))

@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Search, Plus, MoreVertical, Settings, Play, Pause, Sparkles, Wand2 } from "lucide-react"
+import { Search, Plus, Settings, Play, Pause, Sparkles, Wand2 } from "lucide-react"
 import { createWorkflow, generateWorkflowFromPrompt } from "@/app/actions/automations"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import { toast } from "sonner"
 
 export default function AutomationsClient({ initialWorkflows, agencyId }: { initialWorkflows: any[], agencyId: string }) {
   const [isCreating, setIsCreating] = useState(false)
@@ -28,6 +29,7 @@ export default function AutomationsClient({ initialWorkflows, agencyId }: { init
     if (res.success && res.data) {
       router.push(`/automations/${res.data.id}`)
     } else {
+      toast.error("error" in res ? res.error : "Failed to create workflow")
       setIsCreating(false)
     }
   }
@@ -36,14 +38,14 @@ export default function AutomationsClient({ initialWorkflows, agencyId }: { init
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Automations & Workflows</h1>
-          <p className="text-text-secondary">Build automated sequences to save time and convert leads.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Automations &amp; Workflows</h1>
+          <p className="text-sm sm:text-base text-text-secondary">Build automated sequences to save time and convert leads.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" className="bg-primary/5 text-primary border-primary/20 hover:bg-primary/10 hover:text-primary" onClick={() => setAiModalOpen(true)}>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" className="bg-primary/5 text-primary border-primary/20 hover:bg-primary/10 hover:text-primary" onClick={() => setAiModalOpen(true)}>
             <Sparkles className="w-4 h-4 mr-2" /> Generate with AI
           </Button>
-          <Button onClick={handleCreate} disabled={isCreating}>
+          <Button type="button" onClick={handleCreate} disabled={isCreating}>
             <Plus className="w-4 h-4 mr-2" /> {isCreating ? "Creating..." : "Create Workflow"}
           </Button>
         </div>
@@ -68,15 +70,12 @@ export default function AutomationsClient({ initialWorkflows, agencyId }: { init
             <Card className="hover:shadow-md transition-shadow group cursor-pointer border border-border">
               <CardContent className="p-6">
                 <div className="flex justify-between items-start mb-4">
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-lg text-text-primary group-hover:text-primary transition-colors">{workflow.name}</h3>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-lg text-text-primary group-hover:text-primary transition-colors truncate">{workflow.name}</h3>
                     <p className="text-xs text-text-secondary mt-1">
                       {workflow.triggers?.length || 0} Triggers, {workflow.actions?.length || 0} Actions
                     </p>
                   </div>
-                  <Button variant="ghost" size="icon" className="w-8 h-8 opacity-0 group-hover:opacity-100 transition-opacity -mr-2 -mt-2">
-                    <MoreVertical className="w-4 h-4 text-text-secondary" />
-                  </Button>
                 </div>
                 
                 <div className="flex items-center gap-2 pt-4 border-t border-border">
@@ -93,12 +92,17 @@ export default function AutomationsClient({ initialWorkflows, agencyId }: { init
           </Link>
         ))}
 
-        <div onClick={handleCreate} className="h-full border-2 border-dashed border-border bg-bg-secondary/50 hover:bg-primary/5 hover:border-primary/50 transition-colors cursor-pointer group flex flex-col items-center justify-center p-6 min-h-[160px]">
+        <button
+          type="button"
+          disabled={isCreating}
+          onClick={handleCreate}
+          className="h-full border-2 border-dashed border-border bg-bg-secondary/50 hover:bg-primary/5 hover:border-primary/50 transition-colors cursor-pointer group flex flex-col items-center justify-center p-6 min-h-[160px] rounded-xl disabled:opacity-60"
+        >
           <div className="w-12 h-12 rounded-full bg-bg-primary border border-border flex items-center justify-center mb-4 group-hover:scale-110 group-hover:border-primary/50 group-hover:text-primary transition-all">
             <Plus className="w-6 h-6" />
           </div>
           <h3 className="font-semibold text-text-primary group-hover:text-primary transition-colors">Create New Workflow</h3>
-        </div>
+        </button>
       </div>
 
       {/* AI Generator Modal */}
@@ -131,7 +135,7 @@ export default function AutomationsClient({ initialWorkflows, agencyId }: { init
                 if (res.success && res.data) {
                   router.push(`/automations/${res.data.id}`);
                 } else {
-                  alert('error' in res ? res.error : "Failed to generate workflow");
+                  toast.error('error' in res ? res.error : "Failed to generate workflow");
                   setIsGenerating(false);
                 }
               }}

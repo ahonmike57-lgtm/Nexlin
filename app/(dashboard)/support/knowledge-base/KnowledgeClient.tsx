@@ -31,6 +31,7 @@ import { toast } from "sonner"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -199,6 +200,9 @@ export default function KnowledgeClient({ initialArticles, agencyId }: Knowledge
           <DialogContent className="sm:max-w-[680px]">
             <DialogHeader>
               <DialogTitle>Publish New Knowledge Article</DialogTitle>
+              <DialogDescription className="sr-only">
+                Write a markdown knowledge base article for clients and AI support.
+              </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-3">
@@ -434,6 +438,9 @@ export default function KnowledgeClient({ initialArticles, agencyId }: Knowledge
           <DialogContent className="sm:max-w-[680px]">
             <DialogHeader>
               <DialogTitle>Edit Knowledge Article</DialogTitle>
+              <DialogDescription className="sr-only">
+                Update the title, category, or content of this knowledge base article.
+              </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-3">

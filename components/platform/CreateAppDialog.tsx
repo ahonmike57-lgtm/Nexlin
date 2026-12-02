@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -66,6 +67,9 @@ export function CreateAppDialog() {
           <DialogTitle className="flex items-center gap-2">
             <AppWindow className="w-5 h-5 text-primary" /> Register New Marketplace App
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Register an application in the platform marketplace directory.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">

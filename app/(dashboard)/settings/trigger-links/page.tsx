@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Link2, Plus, Copy, ExternalLink, Loader2, Sparkles, Zap, CheckCircle2, ArrowRight } from "lucide-react"
 import { toast } from "sonner"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 const PRESET_TEMPLATES = [
   {
@@ -103,6 +103,9 @@ export default function TriggerLinksSettingsPage() {
               <DialogTitle className="flex items-center gap-2">
                 <Link2 className="w-5 h-5 text-primary" /> New Tracked Trigger Link
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                Create a tracked redirect URL for automations and campaigns.
+              </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={handleCreate} className="space-y-4 py-2">

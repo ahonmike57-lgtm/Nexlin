@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -84,6 +85,9 @@ export function EditAdminRoleDialog({
           <DialogTitle className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-primary" /> Edit Administrator Settings
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Update platform administrator role and account status.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSave} className="space-y-4 py-2">

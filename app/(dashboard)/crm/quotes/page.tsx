@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { FileText, Plus, CheckCircle, Clock, ShieldCheck, Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 export default function CPQQuotesPage() {
   const [quotes, setQuotes] = useState<any[]>([])
@@ -89,6 +89,9 @@ export default function CPQQuotesPage() {
               <DialogTitle className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-primary" /> New B2B Deal Quote
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                Create a CPQ quote with title and line items.
+              </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={handleCreate} className="space-y-4 py-2">

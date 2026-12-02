@@ -5,15 +5,18 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ArrowLeft, MailCheck } from "lucide-react"
+import { toast } from "sonner"
 
 export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setLoading(true)
-    
+    setErrorMsg(null)
+
     try {
       const formData = new FormData(e.currentTarget)
       const email = formData.get("email") as string
@@ -27,12 +30,16 @@ export default function ForgotPasswordPage() {
       if (res.ok) {
         setSubmitted(true)
       } else {
-        const data = await res.json()
-        alert(data.error || "Failed to send reset link")
+        const data = await res.json().catch(() => ({}))
+        const message = data.error || "Failed to send reset link"
+        setErrorMsg(message)
+        toast.error(message)
       }
     } catch (error) {
       console.error(error)
-      alert("An unexpected error occurred")
+      const message = "An unexpected error occurred. Please try again."
+      setErrorMsg(message)
+      toast.error(message)
     } finally {
       setLoading(false)
     }
@@ -48,11 +55,13 @@ export default function ForgotPasswordPage() {
         </div>
         <h1 className="text-2xl font-bold tracking-tight mb-2">Check your email</h1>
         <p className="text-muted-foreground mb-6">
-          We've sent a password reset link to your email address. Please check your inbox and spam folder.
+          We&apos;ve sent a password reset link to your email address. Please check your inbox and spam folder.
         </p>
-        <Button type="button" className="w-full" onClick={() => window.location.href = '/login'}>
-          Return to Login
-        </Button>
+        <Link href="/login">
+          <Button type="button" className="w-full">
+            Return to Login
+          </Button>
+        </Link>
       </div>
     )
   }
@@ -66,7 +75,7 @@ export default function ForgotPasswordPage() {
         </Link>
         <h1 className="text-2xl font-bold tracking-tight mb-2">Reset password</h1>
         <p className="text-muted-foreground">
-          Enter your email address and we'll send you a link to reset your password.
+          Enter your email address and we&apos;ll send you a link to reset your password.
         </p>
       </div>
 
@@ -75,15 +84,21 @@ export default function ForgotPasswordPage() {
           <label className="text-sm font-medium leading-none" htmlFor="email">
             Email address
           </label>
-          <Input 
-            id="email" 
-            name="email" 
-            type="email" 
-            placeholder="name@example.com" 
-            required 
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="name@example.com"
+            required
             autoComplete="email"
           />
         </div>
+
+        {errorMsg && (
+          <p role="alert" className="text-xs font-medium text-red-600">
+            {errorMsg}
+          </p>
+        )}
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Sending link..." : "Send reset link"}

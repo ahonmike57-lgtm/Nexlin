@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Plus, Webhook as WebhookIcon, Trash2 } from "lucide-react"
 import { createWebhook, deleteWebhook } from "@/app/actions/webhooks"
@@ -67,6 +67,7 @@ export default function WebhooksClient({ initialWebhooks, agencyId }: { initialW
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Create Webhook</DialogTitle>
+              <DialogDescription className="sr-only">Configure a webhook destination URL and subscribed event.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">

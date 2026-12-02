@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic"
 
+import Link from "next/link"
 import { db } from "@/lib/db"
 import { AnimatedOverview } from "@/components/platform/AnimatedOverview"
 
@@ -78,12 +79,20 @@ export default async function PlatformOverviewPage() {
         }}
       />
     )
-  } catch (e: any) {
+  } catch (e) {
+    console.error("PlatformOverviewPage error:", e)
     return (
-      <div className="p-8 bg-red-50 text-red-500 border border-red-200 rounded-xl">
-        <h2 className="font-bold text-lg mb-2">Error loading platform data</h2>
-        <pre className="whitespace-pre-wrap">{e.message}</pre>
-        <pre className="whitespace-pre-wrap text-sm mt-4">{e.stack}</pre>
+      <div className="p-6 bg-bg-primary border border-border rounded-xl text-center space-y-3 max-w-md mx-auto mt-8">
+        <h2 className="font-bold text-lg text-text-primary">Unable to load platform overview</h2>
+        <p className="text-sm text-text-secondary">
+          An unexpected error occurred while fetching tenant metrics.
+        </p>
+        <Link
+          href="/platform/debug"
+          className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors"
+        >
+          Open System Logs
+        </Link>
       </div>
     )
   }

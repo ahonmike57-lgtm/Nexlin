@@ -179,73 +179,158 @@ function WhatsAppWizard({
 }
 
 function EmailWizard({
+  initialEmail,
   onClose,
-  onConnected
+  onConnected,
 }: {
+  initialEmail?: string | null
   onClose: () => void
-  onConnected: (provider: string) => void
+  onConnected: (payload: {
+    emailAddress: string
+    smtpHost?: string
+    smtpPort?: string
+    smtpUser?: string
+    smtpPassword?: string
+  }) => Promise<void>
 }) {
-  const [selectedProvider, setSelectedProvider] = useState<string | null>(null)
+  const [emailAddress, setEmailAddress] = useState(initialEmail || "")
+  const [smtpHost, setSmtpHost] = useState("smtp.sendgrid.net")
+  const [smtpPort, setSmtpPort] = useState("587")
+  const [smtpUser, setSmtpUser] = useState("")
+  const [smtpPassword, setSmtpPassword] = useState("")
   const [loading, setLoading] = useState(false)
 
-  const handleConnect = (provider: string) => {
-    setSelectedProvider(provider)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [onClose])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!emailAddress.trim()) return
     setLoading(true)
-    setTimeout(() => {
+    try {
+      await onConnected({
+        emailAddress: emailAddress.trim(),
+        smtpHost: smtpHost.trim() || "smtp.sendgrid.net",
+        smtpPort: smtpPort.trim() || "587",
+        smtpUser: smtpUser.trim() || undefined,
+        smtpPassword: smtpPassword.trim() || undefined,
+      })
+    } finally {
       setLoading(false)
-      onConnected(provider)
-    }, 1200)
+    }
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl overflow-hidden bg-bg-primary border border-border shadow-2xl animate-in zoom-in-95 duration-150">
+    <div
+      role="dialog"
+      aria-label="Configure Email & SMTP Channel"
+      className="w-full max-w-md rounded-2xl overflow-hidden bg-bg-primary border border-border shadow-2xl animate-in zoom-in-95 duration-150"
+    >
       <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg-secondary/40">
         <div className="flex items-center gap-2.5">
           <Mail size={20} className="text-amber-500" />
-          <span className="font-bold text-base text-text-primary">Connect Email Channel</span>
+          <span className="font-bold text-base text-text-primary">Configure Email Channel</span>
         </div>
-        <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close email configuration"
+          className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary"
+        >
           <X size={18} />
         </button>
       </div>
 
-      <div className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="p-6 space-y-4">
         <p className="text-xs text-text-secondary">
-          Choose your email provider to send and receive support & sales emails in the Omnichannel inbox.
+          Save your agency sender email and optional custom SMTP relay credentials (encrypted at rest) for outbound &amp; inbound inbox messages.
         </p>
 
-        <div className="space-y-3">
-          <button
-            onClick={() => handleConnect("google")}
-            disabled={loading}
-            className="w-full p-3.5 rounded-xl border border-border bg-bg-secondary/40 hover:border-primary flex items-center justify-between transition-colors text-left"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center font-bold text-xs">G</div>
-              <div>
-                <p className="text-xs font-bold text-text-primary">Google Workspace / Gmail</p>
-                <p className="text-[10px] text-text-secondary">Connect via OAuth 2.0</p>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-text-secondary" />
-          </button>
-
-          <button
-            onClick={() => handleConnect("microsoft")}
-            disabled={loading}
-            className="w-full p-3.5 rounded-xl border border-border bg-bg-secondary/40 hover:border-primary flex items-center justify-between transition-colors text-left"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-600 flex items-center justify-center font-bold text-xs">M</div>
-              <div>
-                <p className="text-xs font-bold text-text-primary">Microsoft 365 / Outlook</p>
-                <p className="text-[10px] text-text-secondary">Connect via Azure AD OAuth</p>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-text-secondary" />
-          </button>
+        <div className="space-y-1.5">
+          <label htmlFor="chat-email-address" className="block text-xs font-semibold text-text-primary">
+            Sender Email Address *
+          </label>
+          <Input
+            id="chat-email-address"
+            type="email"
+            required
+            placeholder="hello@youragency.com"
+            value={emailAddress}
+            onChange={(e) => setEmailAddress(e.target.value)}
+            className="text-xs bg-bg-secondary/40"
+          />
         </div>
-      </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <div className="col-span-2 space-y-1.5">
+            <label htmlFor="chat-smtp-host" className="block text-[11px] font-medium text-text-secondary">
+              SMTP Host (Optional)
+            </label>
+            <Input
+              id="chat-smtp-host"
+              placeholder="smtp.sendgrid.net"
+              value={smtpHost}
+              onChange={(e) => setSmtpHost(e.target.value)}
+              className="text-xs bg-bg-secondary/40"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="chat-smtp-port" className="block text-[11px] font-medium text-text-secondary">
+              Port
+            </label>
+            <Input
+              id="chat-smtp-port"
+              placeholder="587"
+              value={smtpPort}
+              onChange={(e) => setSmtpPort(e.target.value)}
+              className="text-xs bg-bg-secondary/40"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <label htmlFor="chat-smtp-user" className="block text-[11px] font-medium text-text-secondary">
+              SMTP Username
+            </label>
+            <Input
+              id="chat-smtp-user"
+              placeholder="apikey"
+              value={smtpUser}
+              onChange={(e) => setSmtpUser(e.target.value)}
+              className="text-xs bg-bg-secondary/40"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="chat-smtp-pass" className="block text-[11px] font-medium text-text-secondary">
+              SMTP Password / Key
+            </label>
+            <Input
+              id="chat-smtp-pass"
+              type="password"
+              placeholder="••••••••"
+              value={smtpPassword}
+              onChange={(e) => setSmtpPassword(e.target.value)}
+              className="text-xs bg-bg-secondary/40"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-border">
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" size="sm" disabled={loading || !emailAddress.trim()}>
+            {loading && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+            Save Email Channel
+          </Button>
+        </div>
+      </form>
     </div>
   )
 }
@@ -381,13 +466,18 @@ export default function ChatClient({
     }
   }
 
-  async function handleEmailConnected(provider: string) {
-    const label = provider === "google" ? "support@yourdomain.com" : "sales@yourdomain.com"
-    const res = await saveChannelCredentials({ emailAddress: label })
+  async function handleEmailConnected(payload: {
+    emailAddress: string
+    smtpHost?: string
+    smtpPort?: string
+    smtpUser?: string
+    smtpPassword?: string
+  }) {
+    const res = await saveChannelCredentials(payload)
     if (res.success) {
-      setChannels(c => ({ ...c, email: { connected: true, label } }))
+      setChannels((c) => ({ ...c, email: { connected: true, label: payload.emailAddress } }))
       setActiveModal(null)
-      toast.success("Email channel saved!")
+      toast.success(res.message || "Email channel saved & encrypted!")
     } else {
       toast.error(res.error || "Failed to save email channel")
     }
@@ -804,7 +894,11 @@ export default function ChatClient({
       {activeModal === "email" && (
         <div className="fixed inset-0 flex items-center justify-center p-4 z-50 bg-black/60 backdrop-blur-xs" onClick={() => setActiveModal(null)}>
           <div onClick={e => e.stopPropagation()}>
-            <EmailWizard onClose={() => setActiveModal(null)} onConnected={handleEmailConnected} />
+            <EmailWizard
+              initialEmail={channels.email.label}
+              onClose={() => setActiveModal(null)}
+              onConnected={handleEmailConnected}
+            />
           </div>
         </div>
       )}

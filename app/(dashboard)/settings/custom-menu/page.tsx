@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Link as LinkIcon, Plus, ExternalLink, Globe, Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 export default function CustomMenuSettingsPage() {
   const [items, setItems] = useState<any[]>([])
@@ -67,6 +67,9 @@ export default function CustomMenuSettingsPage() {
               <DialogTitle className="flex items-center gap-2">
                 <Globe className="w-5 h-5 text-primary" /> New Custom Sidebar Link
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                Add a custom navigation shortcut to your agency sidebar.
+              </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={handleCreate} className="space-y-4 py-2">

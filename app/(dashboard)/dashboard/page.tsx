@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { Users, DollarSign, TrendingUp, Activity, ArrowUpRight } from "lucide-react"
 import { db } from "@/lib/db"
 import { getOrCreateAgency } from "@/app/actions/agency"
+import { getActiveSubAccountId } from "@/app/actions/subaccounts"
 import { getSession } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import RevenueChart from "./revenue-chart"
@@ -20,11 +21,13 @@ export default async function DashboardPage() {
   }
 
   const agencyId = await getOrCreateAgency()
+  const subAgencyId = await getActiveSubAccountId()
+  const tenantFilter = subAgencyId ? { agencyId, subAgencyId, deletedAt: null } : { agencyId, deletedAt: null }
 
-  // Fetch real data scoped to this agency (excluding soft-deleted records)
-  const totalContacts = await db.contact.count({ where: { agencyId, deletedAt: null } })
+  // Fetch real data scoped to this agency / active sub-account (excluding soft-deleted records)
+  const totalContacts = await db.contact.count({ where: tenantFilter })
 
-  const deals = await db.deal.findMany({ where: { agencyId, deletedAt: null } })
+  const deals = await db.deal.findMany({ where: tenantFilter })
   const totalRevenue = deals.reduce((acc, deal) => acc + deal.value, 0)
 
   const wonDeals = deals.filter(d => d.stage.toLowerCase() === "won" || d.stage.toLowerCase() === "closed won")
@@ -48,8 +51,8 @@ export default async function DashboardPage() {
   }))
 
   // Calculate Recent Activity
-  const recentContacts = await db.contact.findMany({ where: { agencyId, deletedAt: null }, orderBy: { updatedAt: 'desc' }, take: 4 })
-  const recentDealsQuery = await db.deal.findMany({ where: { agencyId, deletedAt: null }, orderBy: { updatedAt: 'desc' }, take: 4 })
+  const recentContacts = await db.contact.findMany({ where: tenantFilter, orderBy: { updatedAt: 'desc' }, take: 4 })
+  const recentDealsQuery = await db.deal.findMany({ where: tenantFilter, orderBy: { updatedAt: 'desc' }, take: 4 })
 
   const activities = [
     ...recentContacts.map(c => ({
@@ -78,12 +81,12 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-end">
+      <div className="flex flex-wrap justify-between items-start sm:items-end gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-text-secondary">Welcome back. Here&apos;s what&apos;s happening today.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-sm sm:text-base text-text-secondary">Welcome back. Here&apos;s what&apos;s happening today.</p>
         </div>
-        <Badge variant="success" className="px-3 py-1 text-sm bg-green-500/15 text-green-500 hover:bg-green-500/25 border-none">
+        <Badge variant="success" className="px-3 py-1 text-xs sm:text-sm bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 border-none">
           <Activity className="w-4 h-4 mr-1 inline" /> AI Coach Active
         </Badge>
       </div>

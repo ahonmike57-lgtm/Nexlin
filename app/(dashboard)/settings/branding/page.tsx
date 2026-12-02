@@ -54,8 +54,9 @@ export default function BrandingSettingsPage() {
       })
       const data = await res.json()
 
-      if (data.success && data.url) {
-        setFormData(prev => ({ ...prev, logoUrl: data.url }))
+      const uploadedUrl = data.url || data.file?.url
+      if (data.success && uploadedUrl) {
+        setFormData(prev => ({ ...prev, logoUrl: uploadedUrl }))
         toast.success("Logo uploaded! Click 'Save Branding Configuration' to apply.")
       } else {
         toast.error(data.error || "Failed to upload logo")

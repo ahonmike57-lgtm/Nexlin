@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Users, Link as LinkIcon, DollarSign, Plus, Copy, CheckCircle2 } from "lucide-react"
 import { getAffiliates, createAffiliate } from "@/app/actions/affiliates"
+import { toast } from "sonner"
 
 export default function AffiliatesClient({ agencyId }: { agencyId: string }) {
   const [affiliates, setAffiliates] = useState<any[]>([])
@@ -40,17 +41,23 @@ export default function AffiliatesClient({ agencyId }: { agencyId: string }) {
       setNewName("")
       setNewEmail("")
       setShowCreate(false)
+      toast.success("Affiliate created")
       loadAffiliates()
     } else {
-      alert("Failed to create affiliate")
+      toast.error("error" in res ? res.error : "Failed to create affiliate")
     }
     setIsCreating(false)
   }
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text)
-    setCopiedCode(text)
-    setTimeout(() => setCopiedCode(null), 2000)
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedCode(text)
+      toast.success("Affiliate link copied")
+      setTimeout(() => setCopiedCode(null), 2000)
+    } catch {
+      toast.error(`Affiliate link: ${text}`)
+    }
   }
 
   // Calculate totals
@@ -60,12 +67,12 @@ export default function AffiliatesClient({ agencyId }: { agencyId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold mb-1">Affiliate Manager</h2>
-          <p className="text-text-secondary">Track referrals, clicks, conversions, and commission payouts.</p>
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-1">Affiliate Manager</h2>
+          <p className="text-sm sm:text-base text-text-secondary">Track referrals, clicks, conversions, and commission payouts.</p>
         </div>
-        <Button onClick={() => setShowCreate(!showCreate)}>
+        <Button type="button" onClick={() => setShowCreate(!showCreate)}>
           <Plus className="w-4 h-4 mr-2" /> Add Affiliate
         </Button>
       </div>
@@ -117,7 +124,7 @@ export default function AffiliatesClient({ agencyId }: { agencyId: string }) {
             <CardDescription>Create an affiliate account and generate their tracking links.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Name</label>
                 <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="Jane Doe" />

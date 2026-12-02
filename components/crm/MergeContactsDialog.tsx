@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -62,6 +63,9 @@ export function MergeContactsDialog({ onMerged }: { onMerged?: () => void }) {
               <RefreshCw className={`w-4 h-4 mr-1 ${scanning ? 'animate-spin' : ''}`} /> Rescan
             </Button>
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Scan for duplicate contact records and merge matching profiles.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-3">

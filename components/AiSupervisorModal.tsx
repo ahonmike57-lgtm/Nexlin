@@ -5,7 +5,7 @@ import { interruptAiChatAndTakeover } from "@/app/actions/ai-supervisor"
 import { Button } from "@/components/ui/button"
 import { ShieldAlert, UserCheck, Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 export function AiSupervisorModal({ conversationId }: { conversationId: string }) {
   const [open, setOpen] = useState(false)
@@ -35,8 +35,11 @@ export function AiSupervisorModal({ conversationId }: { conversationId: string }
       <DialogContent className="sm:max-w-[450px] bg-bg-primary border-border">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-amber-500">
-            <UserCheck className="w-5 h-5" /> Interrupt AI & Take Over Chat
+            <UserCheck className="w-5 h-5" /> Interrupt AI &amp; Take Over Chat
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Pause the AI responder and assume manual control of this conversation.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">

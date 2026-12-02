@@ -7,7 +7,7 @@ import { Plus, Calendar as CalendarIcon, Share2, Sparkles, ChevronLeft, ChevronR
 import { createSocialPost, connectSocialAccount, disconnectSocialAccount } from "@/app/actions/social"
 import { generateAiReply } from "@/app/actions/ai"
 import { toast } from "sonner"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, format, isSameMonth, isSameDay, addMonths, subMonths } from "date-fns"
 
 export default function SocialClient({ initialAccounts, initialPosts }: { initialAccounts: any[], initialPosts: any[] }) {
@@ -119,7 +119,10 @@ export default function SocialClient({ initialAccounts, initialPosts }: { initia
               <Button variant="outline"><LinkIcon className="mr-2 h-4 w-4" /> Connect Account</Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Connect Social Account</DialogTitle></DialogHeader>
+              <DialogHeader>
+                <DialogTitle>Connect Social Account</DialogTitle>
+                <DialogDescription className="sr-only">Choose a social media platform and enter your handle.</DialogDescription>
+              </DialogHeader>
               <div className="grid grid-cols-2 gap-4 py-4">
                 {['Facebook', 'Twitter', 'Instagram', 'LinkedIn'].map(plat => (
                   <Button 
@@ -145,7 +148,10 @@ export default function SocialClient({ initialAccounts, initialPosts }: { initia
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-lg">
-              <DialogHeader><DialogTitle>Compose Post</DialogTitle></DialogHeader>
+              <DialogHeader>
+                <DialogTitle>Compose Post</DialogTitle>
+                <DialogDescription className="sr-only">Write social post copy and schedule or publish.</DialogDescription>
+              </DialogHeader>
               <div className="space-y-4 py-4">
                 
                 {/* AI Composer */}
